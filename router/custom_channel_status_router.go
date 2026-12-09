@@ -8,7 +8,7 @@ import (
 )
 
 func registerCustomChannelStatusRoutes(apiRouter *gin.RouterGroup) {
-	apiRouter.GET("/channel-status", middleware.DisableCache(), middleware.HeaderNavModuleAuth("groupHealth"), controller.GetChannelStatus)
+	apiRouter.GET("/status/channels", middleware.DisableCache(), middleware.HeaderNavModuleAuth("groupHealth"), controller.GetChannelStatus)
 
 	channelStatusOptionRoute := apiRouter.Group("/option/channel_status")
 	channelStatusOptionRoute.Use(middleware.RootAuth())

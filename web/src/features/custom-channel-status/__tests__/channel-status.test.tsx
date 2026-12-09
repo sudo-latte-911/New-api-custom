@@ -227,7 +227,7 @@ describe('ChannelStatusPage', () => {
     })
     snapshotCallCount = 0
     vi.spyOn(api, 'get').mockImplementation(async (url) => {
-      if (url === '/api/channel-status') {
+      if (url === '/api/status/channels') {
         snapshotCallCount += 1
         return { data: { success: true, data: makeSnapshot() } }
       }

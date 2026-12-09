@@ -254,7 +254,7 @@ export function ChannelStatusPage() {
   if (isAuthenticated) {
     return (
       <AuthenticatedLayout>
-        <SectionPageLayout fixedContent>
+        <SectionPageLayout>
           <SectionPageLayout.Title>
             {t('Channel Status')}
           </SectionPageLayout.Title>

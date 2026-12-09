@@ -32,7 +32,7 @@ type ApiEnvelope<T> = {
 
 export async function fetchChannelStatus(): Promise<ChannelStatusSnapshot> {
   const response = await api.get<ApiEnvelope<ChannelStatusSnapshot>>(
-    '/api/channel-status'
+    '/api/status/channels'
   )
   return requireServerSuccess(response.data).data
 }

@@ -209,12 +209,12 @@ func TestCustomChannelStatusCacheRateFusionAndPrivacy(t *testing.T) {
 	})
 
 	router := gin.New()
-	router.GET("/api/channel-status", middleware.HeaderNavModuleAuth("groupHealth"), GetChannelStatus)
+	router.GET("/api/status/channels", middleware.HeaderNavModuleAuth("groupHealth"), GetChannelStatus)
 
 	setHeaderNavOption(`{"groupHealth":{"enabled":true,"requireAuth":false}}`, true)
 
 	rec := httptest.NewRecorder()
-	req := httptest.NewRequest(http.MethodGet, "/api/channel-status", nil)
+	req := httptest.NewRequest(http.MethodGet, "/api/status/channels", nil)
 	router.ServeHTTP(rec, req)
 	require.Equal(t, http.StatusOK, rec.Code)
 
@@ -229,12 +229,12 @@ func TestCustomChannelStatusCacheRateFusionAndPrivacy(t *testing.T) {
 	setHeaderNavOption(`{"groupHealth":{"enabled":false,"requireAuth":false}}`, true)
 
 	recDisabled := httptest.NewRecorder()
-	router.ServeHTTP(recDisabled, httptest.NewRequest(http.MethodGet, "/api/channel-status", nil))
+	router.ServeHTTP(recDisabled, httptest.NewRequest(http.MethodGet, "/api/status/channels", nil))
 	assert.Equal(t, http.StatusForbidden, recDisabled.Code)
 
 	setHeaderNavOption(`{"groupHealth":{"enabled":true,"requireAuth":true}}`, true)
 
 	recAuth := httptest.NewRecorder()
-	router.ServeHTTP(recAuth, httptest.NewRequest(http.MethodGet, "/api/channel-status", nil))
+	router.ServeHTTP(recAuth, httptest.NewRequest(http.MethodGet, "/api/status/channels", nil))
 	assert.Equal(t, http.StatusUnauthorized, recAuth.Code)
 }
