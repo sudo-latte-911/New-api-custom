@@ -21,6 +21,7 @@ import { useTranslation } from 'react-i18next'
 
 import { Skeleton } from '@/components/ui/skeleton'
 import { useSystemConfig } from '@/hooks/use-system-config'
+import { DEFAULT_SYSTEM_NAME } from '@/lib/constants'
 
 type AuthLayoutProps = {
   children: React.ReactNode
@@ -29,14 +30,24 @@ type AuthLayoutProps = {
 export function AuthLayout({ children }: AuthLayoutProps) {
   const { t } = useTranslation()
   const { systemName, logo, loading } = useSystemConfig()
+  const displayBrandName =
+    systemName && systemName !== DEFAULT_SYSTEM_NAME ? systemName : 'LDLS'
 
   return (
-    <div className='relative grid h-svh max-w-none'>
+    <div className='relative grid h-svh max-w-none overflow-hidden'>
+      <div
+        aria-hidden='true'
+        className='ldls-astra-auth-backdrop pointer-events-none fixed inset-0'
+      />
+      <div
+        aria-hidden='true'
+        className='ldls-astra-grid pointer-events-none fixed inset-0 opacity-70'
+      />
       <Link
         to='/'
-        className='absolute top-4 left-4 z-10 flex items-center gap-2 transition-opacity hover:opacity-80 sm:top-8 sm:left-8'
+        className='relative z-10 flex items-center gap-2 transition-opacity hover:opacity-80 sm:absolute sm:top-8 sm:left-8'
       >
-        <div className='relative h-8 w-8'>
+        <div className='relative m-4 flex h-8 w-8 sm:m-0'>
           {loading ? (
             <Skeleton className='absolute inset-0 rounded-full' />
           ) : (
@@ -50,11 +61,13 @@ export function AuthLayout({ children }: AuthLayoutProps) {
         {loading ? (
           <Skeleton className='h-6 w-24' />
         ) : (
-          <h1 className='text-xl font-medium'>{systemName}</h1>
+          <h1 className='text-xl font-medium tracking-tight'>
+            {displayBrandName}
+          </h1>
         )}
       </Link>
-      <div className='container flex items-center pt-16 sm:pt-0'>
-        <div className='mx-auto flex w-full flex-col justify-center space-y-2 px-4 py-8 sm:w-[480px] sm:p-8'>
+      <div className='relative z-10 container flex items-center pt-4 sm:pt-0'>
+        <div className='ldls-astra-auth-card mx-auto flex w-full flex-col justify-center space-y-2 rounded-3xl px-5 py-8 sm:w-[460px] sm:p-9'>
           {children}
         </div>
       </div>

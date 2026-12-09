@@ -32,6 +32,7 @@ import (
 	"github.com/QuantumNous/new-api/router"
 	"github.com/QuantumNous/new-api/service"
 	"github.com/QuantumNous/new-api/service/authz"
+	_ "github.com/QuantumNous/new-api/setting/channel_status_setting"
 	_ "github.com/QuantumNous/new-api/setting/performance_setting"
 	"github.com/QuantumNous/new-api/setting/ratio_setting"
 
@@ -386,6 +387,7 @@ func InitResources() error {
 	}
 
 	perfmetrics.Init()
+	service.InitCustomChannelStatus()
 
 	// 启动系统监控
 	common.StartSystemMonitor()

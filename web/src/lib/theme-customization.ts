@@ -30,6 +30,12 @@ export const THEME_PRESETS = [
     swatches: ['oklch(0.72 0.18 250)', 'oklch(0.7 0.12 280)'],
   },
   {
+    // LDLS Astra flagship monochrome chrome + interstellar indigo-violet aura.
+    value: 'ldls-astra',
+    name: 'LDLS Astra',
+    swatches: ['oklch(0.15 0.025 275)', 'oklch(0.65 0.21 272)'],
+  },
+  {
     // Inspired by Anthropic's official brand language: warm cream canvas
     // (#faf9f5) paired with clay/coral (#d97757) as the single accent.
     // Swatches preview the canvas → accent gradient that defines the system.
@@ -161,6 +167,7 @@ export const PRESET_DEFAULT_FONT: Partial<
   Record<ThemePreset, ResolvedThemeFont>
 > = {
   anthropic: 'serif',
+  'ldls-astra': 'sans',
 }
 
 /**

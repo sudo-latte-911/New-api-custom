@@ -99,12 +99,14 @@ type ApiKeyMutateDrawerProps = {
   open: boolean
   onOpenChange: (open: boolean) => void
   currentRow?: ApiKey
+  initialGroup?: string
 }
 
 export function ApiKeysMutateDrawer({
   open,
   onOpenChange,
   currentRow,
+  initialGroup,
 }: ApiKeyMutateDrawerProps) {
   const { t } = useTranslation()
   const isUpdate = !!currentRow
@@ -225,7 +227,11 @@ export function ApiKeysMutateDrawer({
     if (isUpdate && (!apiKeyFetched || apiKeyFetching)) return
     if (!isUpdate && statusLoading) return
 
-    const target = isUpdate && currentRow ? `update:${currentRow.id}` : 'create'
+    const normalizedInitialGroup = initialGroup?.trim()
+    const target =
+      isUpdate && currentRow
+        ? `update:${currentRow.id}`
+        : `create:${normalizedInitialGroup ?? ''}`
     if (initializedTarget === target) return
     if (isUpdate && currentRow) {
       if (apiKeyData?.success && apiKeyData.data) {
@@ -239,15 +245,24 @@ export function ApiKeysMutateDrawer({
         setInitializedTarget(target)
       }
     } else {
-      form.reset(
-        getApiKeyFormDefaultValues(defaultUseAutoGroup && backendHasAuto)
+      const defaults = getApiKeyFormDefaultValues(
+        defaultUseAutoGroup && backendHasAuto && !normalizedInitialGroup
       )
+      if (
+        normalizedInitialGroup &&
+        groups.some((g) => g.value === normalizedInitialGroup)
+      ) {
+        defaults.group = normalizedInitialGroup
+      }
+      form.reset(defaults)
       setInitializedTarget(target)
     }
   }, [
     open,
     isUpdate,
     currentRow,
+    initialGroup,
+    groups,
     form,
     defaultUseAutoGroup,
     statusLoading,
@@ -265,7 +280,9 @@ export function ApiKeysMutateDrawer({
   ])
 
   const formTarget =
-    isUpdate && currentRow ? `update:${currentRow.id}` : 'create'
+    isUpdate && currentRow
+      ? `update:${currentRow.id}`
+      : `create:${initialGroup?.trim() ?? ''}`
   const isFormInitialized = initializedTarget === formTarget
   const selectedGroup = form.watch('group')
 

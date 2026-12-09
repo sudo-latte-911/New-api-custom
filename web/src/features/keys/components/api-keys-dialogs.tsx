@@ -16,20 +16,44 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
+import { getRouteApi } from '@tanstack/react-router'
+
 import { ApiKeysDeleteDialog } from './api-keys-delete-dialog'
 import { ApiKeysMutateDrawer } from './api-keys-mutate-drawer'
 import { useApiKeys } from './api-keys-provider'
 import { CCSwitchDialog } from './dialogs/cc-switch-dialog'
 
+const route = getRouteApi('/_authenticated/keys/')
+
 export function ApiKeysDialogs() {
   const { open, setOpen, currentRow, resolvedKey } = useApiKeys()
+  const search = route.useSearch()
+  const navigate = route.useNavigate()
+
+  const prefillGroup =
+    typeof search.create === 'string' && search.create.trim() !== ''
+      ? search.create.trim()
+      : undefined
+  const drawerOpen =
+    open === 'create' || open === 'update' || Boolean(prefillGroup)
 
   return (
     <>
       <ApiKeysMutateDrawer
-        open={open === 'create' || open === 'update'}
-        onOpenChange={(isOpen) => !isOpen && setOpen(null)}
+        open={drawerOpen}
+        onOpenChange={(isOpen) => {
+          if (!isOpen) {
+            setOpen(null)
+            if (prefillGroup) {
+              void navigate({
+                search: (prev) => ({ ...prev, create: undefined }),
+                replace: true,
+              })
+            }
+          }
+        }}
         currentRow={open === 'update' ? currentRow || undefined : undefined}
+        initialGroup={open === 'update' ? undefined : prefillGroup}
       />
       <ApiKeysDeleteDialog />
       <CCSwitchDialog

@@ -16,6 +16,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
+import type { ChannelStatusSettingsValues } from '@/features/custom-channel-status/components/channel-status-settings-section'
+
 import type { ChannelAffinitySettings } from '../general/channel-affinity/types'
 
 export type RetrySettings = {
@@ -38,6 +40,7 @@ export type HealthSettings = {
 }
 export type RequestPolicySettings = RetrySettings &
   HealthSettings &
+  ChannelStatusSettingsValues &
   Pick<ChannelAffinitySettings, keyof ChannelAffinitySettings>
 
 export const defaultRequestPolicySettings: RequestPolicySettings = {
@@ -60,4 +63,11 @@ export const defaultRequestPolicySettings: RequestPolicySettings = {
   'channel_affinity_setting.max_entries': 100000,
   'channel_affinity_setting.default_ttl_seconds': 3600,
   'channel_affinity_setting.rules': '[]',
+  'channel_status_setting.cache_hit_rate_enabled': true,
+  'channel_status_setting.cache_hit_rate_minutes': 60,
+  'channel_status_setting.probe_enabled': true,
+  'channel_status_setting.probe_interval_minutes': 5,
+  'channel_status_setting.probe_concurrency': 4,
+  'channel_status_setting.probe_timeout_seconds': 30,
+  'channel_status_setting.retention_hours': 168,
 }

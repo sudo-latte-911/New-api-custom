@@ -1010,6 +1010,7 @@ func testChannelForHealthCheck(ctx context.Context, channel *model.Channel, test
 	}
 
 	channel.UpdateResponseTime(milliseconds)
+	recordChannelStatusProbeFromHealthCheck(channel, newAPIError == nil && result.localErr == nil, milliseconds)
 	return summary
 }
 

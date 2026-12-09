@@ -412,6 +412,7 @@ func RecordConsumeLog(c *gin.Context, userId int, params RecordConsumeLogParams)
 			NodeName:            common.NodeName,
 		})
 	}
+	notifyConsumeLogCacheSample(params.Group, createdAt, params.PromptTokens, other)
 }
 
 type RecordTaskBillingLogParams struct {

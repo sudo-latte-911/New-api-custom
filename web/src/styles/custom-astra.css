@@ -1,0 +1,335 @@
+/*
+Copyright (C) 2023-2026 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+/* ── LDLS Astra Global Theme Preset & Default Monochrome Chrome ─────────── */
+body:not([data-theme-preset]),
+[data-theme-preset='ldls-astra'] {
+  --background: oklch(0.985 0 0);
+  --foreground: oklch(0.145 0 0);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.145 0 0);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.145 0 0);
+
+  --primary: oklch(0.145 0 0);
+  --primary-foreground: oklch(0.99 0 0);
+  --secondary: oklch(0.95 0.003 275);
+  --secondary-foreground: oklch(0.205 0 0);
+
+  --muted: oklch(0.962 0.002 275);
+  --muted-foreground: oklch(0.46 0.006 275);
+  --accent: oklch(0.942 0.005 275);
+  --accent-foreground: oklch(0.145 0 0);
+
+  --border: oklch(0.91 0.003 275);
+  --input: oklch(0.91 0.003 275);
+  --ring: oklch(0.58 0.19 272);
+
+  --chart-1: oklch(0.58 0.21 272);
+  --chart-2: oklch(0.65 0.16 232);
+  --chart-3: oklch(0.62 0.2 298);
+  --chart-4: oklch(0.74 0.15 78);
+  --chart-5: oklch(0.66 0.15 165);
+  --overview-accent-1: oklch(0.58 0.21 272);
+  --overview-accent-2: oklch(0.65 0.16 232);
+  --overview-accent-3: oklch(0.62 0.2 298);
+
+  --sidebar: oklch(0.978 0.002 275);
+  --sidebar-foreground: oklch(0.145 0 0);
+  --sidebar-primary: oklch(0.145 0 0);
+  --sidebar-primary-foreground: oklch(0.99 0 0);
+  --sidebar-accent: oklch(0.94 0.005 275);
+  --sidebar-accent-foreground: oklch(0.145 0 0);
+  --sidebar-border: oklch(0.91 0.003 275);
+  --sidebar-ring: oklch(0.58 0.19 272);
+}
+
+.dark body:not([data-theme-preset]),
+.dark [data-theme-preset='ldls-astra'] {
+  --background: oklch(0.145 0.005 275);
+  --foreground: oklch(0.97 0.003 275);
+  --card: oklch(0.185 0.006 275);
+  --card-foreground: oklch(0.97 0.003 275);
+  --popover: oklch(0.205 0.006 275);
+  --popover-foreground: oklch(0.97 0.003 275);
+
+  --primary: oklch(0.97 0 0);
+  --primary-foreground: oklch(0.145 0 0);
+  --secondary: oklch(0.235 0.007 275);
+  --secondary-foreground: oklch(0.94 0.004 275);
+
+  --muted: oklch(0.215 0.006 275);
+  --muted-foreground: oklch(0.73 0.008 275);
+  --accent: oklch(0.245 0.009 275);
+  --accent-foreground: oklch(0.97 0 0);
+
+  --border: oklch(1 0 0 / 9%);
+  --input: oklch(1 0 0 / 14%);
+  --ring: oklch(0.68 0.18 272);
+
+  --chart-1: oklch(0.68 0.19 272);
+  --chart-2: oklch(0.75 0.14 225);
+  --chart-3: oklch(0.7 0.18 302);
+  --chart-4: oklch(0.8 0.14 82);
+  --chart-5: oklch(0.74 0.15 162);
+  --overview-accent-1: oklch(0.68 0.19 272);
+  --overview-accent-2: oklch(0.75 0.14 225);
+  --overview-accent-3: oklch(0.7 0.18 302);
+
+  --sidebar: oklch(0.13 0.005 275);
+  --sidebar-foreground: oklch(0.95 0.003 275);
+  --sidebar-primary: oklch(0.97 0 0);
+  --sidebar-primary-foreground: oklch(0.145 0 0);
+  --sidebar-accent: oklch(0.23 0.008 275);
+  --sidebar-accent-foreground: oklch(0.97 0 0);
+  --sidebar-border: oklch(1 0 0 / 9%);
+  --sidebar-ring: oklch(0.68 0.18 272);
+}
+
+[data-theme-preset='ldls-astra']:not([data-theme-radius]) {
+  --radius: 0.75rem;
+}
+
+/* ── LDLS × Astra Flagship Homepage Surface ─────────────────────────────── */
+.ldls-astra-home {
+  color-scheme: dark;
+  --background: oklch(0.115 0.006 275);
+  --foreground: oklch(0.975 0.003 275);
+  --card: oklch(0.16 0.007 275);
+  --card-foreground: oklch(0.975 0.003 275);
+  --popover: oklch(0.185 0.008 275);
+  --popover-foreground: oklch(0.975 0.003 275);
+  --primary: oklch(0.975 0 0);
+  --primary-foreground: oklch(0.115 0.006 275);
+  --secondary: oklch(0.21 0.008 275);
+  --secondary-foreground: oklch(0.95 0.004 275);
+  --muted: oklch(0.2 0.007 275);
+  --muted-foreground: oklch(0.72 0.01 275);
+  --accent: oklch(0.23 0.01 275);
+  --accent-foreground: oklch(0.975 0 0);
+  --border: oklch(1 0 0 / 9%);
+  --input: oklch(1 0 0 / 14%);
+  --ring: oklch(0.68 0.18 272);
+}
+
+/* Subtle 64px architectural hairline grid with radial fade */
+.ldls-astra-grid {
+  background-image:
+    linear-gradient(to right, oklch(0.98 0 0 / 4.5%) 1px, transparent 1px),
+    linear-gradient(to bottom, oklch(0.98 0 0 / 4.5%) 1px, transparent 1px);
+  background-size: 64px 64px;
+  mask-image: radial-gradient(
+    ellipse 78% 62% at 50% 24%,
+    #000 18%,
+    transparent 88%
+  );
+  -webkit-mask-image: radial-gradient(
+    ellipse 78% 62% at 50% 24%,
+    #000 18%,
+    transparent 88%
+  );
+}
+
+:root:not(.dark) .ldls-astra-auth-backdrop .ldls-astra-grid {
+  background-image:
+    linear-gradient(to right, oklch(0.15 0 0 / 5%) 1px, transparent 1px),
+    linear-gradient(to bottom, oklch(0.15 0 0 / 5%) 1px, transparent 1px);
+}
+
+@keyframes astra-nebula-drift {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  33% {
+    transform: translate3d(2.5%, -2%, 0) scale(1.04);
+  }
+  66% {
+    transform: translate3d(-2%, 2.5%, 0) scale(0.97);
+  }
+}
+
+@keyframes astra-nebula-pulse {
+  0%,
+  100% {
+    opacity: 0.65;
+  }
+  50% {
+    opacity: 0.92;
+  }
+}
+
+.astra-nebula-layer-a {
+  background: radial-gradient(
+    ellipse 62% 52% at 28% 22%,
+    rgba(79, 70, 229, 0.34),
+    rgba(124, 58, 237, 0.2) 45%,
+    transparent 76%
+  );
+  animation: astra-nebula-drift 20s ease-in-out infinite;
+}
+
+.astra-nebula-layer-b {
+  background: radial-gradient(
+    ellipse 55% 48% at 74% 26%,
+    rgba(56, 189, 248, 0.24),
+    rgba(245, 158, 11, 0.12) 48%,
+    transparent 74%
+  );
+  animation: astra-nebula-drift 24s ease-in-out infinite reverse;
+}
+
+.astra-nebula-layer-c {
+  background: radial-gradient(
+    circle at 50% 18%,
+    rgba(167, 139, 250, 0.22),
+    rgba(56, 189, 248, 0.1) 42%,
+    transparent 68%
+  );
+  animation: astra-nebula-pulse 18s ease-in-out infinite;
+}
+
+/* Cursor-tracking spotlight Bento cards */
+.ldls-spotlight-card {
+  --spot-x: 50%;
+  --spot-y: 50%;
+  --spot-opacity: 0;
+  position: relative;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.025);
+  backdrop-filter: blur(18px);
+  transition:
+    border-color 220ms ease,
+    background-color 220ms ease,
+    transform 220ms ease;
+}
+
+.ldls-spotlight-card:hover {
+  --spot-opacity: 1;
+  border-color: rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.038);
+}
+
+.ldls-spotlight-card::before {
+  content: '';
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  opacity: var(--spot-opacity);
+  transition: opacity 280ms ease;
+  background: radial-gradient(
+    420px circle at var(--spot-x) var(--spot-y),
+    rgba(124, 58, 237, 0.14),
+    rgba(56, 189, 248, 0.08) 42%,
+    transparent 74%
+  );
+}
+
+.ldls-spotlight-card::after {
+  content: '';
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  padding: 1px;
+  border-radius: inherit;
+  opacity: var(--spot-opacity);
+  transition: opacity 280ms ease;
+  background: radial-gradient(
+    280px circle at var(--spot-x) var(--spot-y),
+    rgba(167, 139, 250, 0.55),
+    rgba(56, 189, 248, 0.3) 45%,
+    transparent 72%
+  );
+  mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  -webkit-mask-composite: xor;
+}
+
+/* Auth layout Astra backdrop and frosted surface */
+.ldls-astra-auth-backdrop {
+  background:
+    radial-gradient(
+      ellipse 60% 48% at 22% 18%,
+      rgba(79, 70, 229, 0.12),
+      transparent 70%
+    ),
+    radial-gradient(
+      ellipse 52% 45% at 78% 24%,
+      rgba(56, 189, 248, 0.1),
+      transparent 70%
+    );
+}
+
+.dark .ldls-astra-auth-backdrop {
+  background:
+    radial-gradient(
+      ellipse 62% 50% at 24% 18%,
+      rgba(79, 70, 229, 0.24),
+      rgba(124, 58, 237, 0.12) 45%,
+      transparent 72%
+    ),
+    radial-gradient(
+      ellipse 54% 46% at 78% 24%,
+      rgba(56, 189, 248, 0.16),
+      rgba(245, 158, 11, 0.07) 48%,
+      transparent 72%
+    );
+}
+
+.ldls-astra-auth-card {
+  border: 1px solid oklch(0.15 0 0 / 8%);
+  background: oklch(1 0 0 / 78%);
+  box-shadow: 0 20px 50px -24px rgba(15, 23, 42, 0.16);
+  backdrop-filter: blur(24px);
+}
+
+.dark .ldls-astra-auth-card {
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(16, 16, 22, 0.72);
+  box-shadow: 0 24px 64px -24px rgba(0, 0, 0, 0.72);
+  backdrop-filter: blur(24px);
+}
+
+@keyframes astra-beam-flow {
+  from {
+    stroke-dashoffset: 36;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.astra-beam-path {
+  stroke-dasharray: 6 6;
+  animation: astra-beam-flow 1.4s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .astra-nebula-layer-a,
+  .astra-nebula-layer-b,
+  .astra-nebula-layer-c,
+  .astra-beam-path {
+    animation: none !important;
+  }
+}

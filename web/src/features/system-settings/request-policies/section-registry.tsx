@@ -16,6 +16,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
+import { ChannelStatusSettingsSection } from '@/features/custom-channel-status/components/channel-status-settings-section'
+
 import { createSectionRegistry } from '../utils/section-registry'
 import { ChannelHealthSection } from './channel-health-section'
 import type { RequestPolicySettings } from './defaults'
@@ -32,6 +34,13 @@ const POLICY_SECTIONS = [
     titleKey: 'Channel health',
     build: (settings: RequestPolicySettings) => (
       <ChannelHealthSection defaultValues={settings} />
+    ),
+  },
+  {
+    id: 'channel-status',
+    titleKey: 'Channel status page',
+    build: (settings: RequestPolicySettings) => (
+      <ChannelStatusSettingsSection defaultValues={settings} />
     ),
   },
 ] as const
