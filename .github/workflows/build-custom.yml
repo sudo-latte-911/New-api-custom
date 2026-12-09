@@ -33,8 +33,96 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  test-backend:
+    name: Test Backend (Custom & Router)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    permissions:
+      contents: read
+
+    env:
+      GOWORK: 'off'
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          fetch-depth: 1
+
+      - name: Set up Go
+        uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6.5.0
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: go.sum
+
+      - name: Create frontend embed placeholder
+        run: |
+          mkdir -p web/dist
+          touch web/dist/index.html
+
+      - name: Vet custom backend packages
+        run: go vet ./controller ./model ./router ./service ./setting/channel_status_setting
+
+      - name: Run Go regression tests
+        run: |
+          go test -count=1 ./router -run "TestChannel|TestCustom"
+          go test -count=1 ./controller -run "TestCustom"
+
+  test-frontend:
+    name: Lint & Test Frontend
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    permissions:
+      contents: read
+
+    defaults:
+      run:
+        working-directory: web
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          fetch-depth: 1
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: '1.4.4'
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Lint custom & modified frontend files
+        run: |
+          bunx oxlint -c .oxlintrc.json \
+            src/features/custom-home \
+            src/features/custom-channel-status \
+            src/features/dashboard/index.tsx \
+            src/features/dashboard/components/models/log-stat-cards.tsx \
+            src/features/dashboard/components/models/model-charts.tsx \
+            src/features/dashboard/components/models/models-quick-toolbar.tsx \
+            src/features/dashboard/lib/charts.ts \
+            src/features/dashboard/lib/stats.ts \
+            src/features/dashboard/lib/filters.ts \
+            src/features/usage-logs/components/columns/common-logs-columns.tsx \
+            src/features/usage-logs/components/common-log-mobile-card.tsx \
+            src/features/usage-logs/components/dialogs/details-dialog.tsx \
+            src/features/usage-logs/lib/format.ts
+
+      - name: Run frontend test suites
+        run: |
+          bun run test \
+            src/features/custom-home \
+            src/features/custom-channel-status \
+            src/features/dashboard \
+            src/features/usage-logs
+
   build:
     name: Build & Push GHCR Image
+    needs: [test-backend, test-frontend]
     runs-on: ubuntu-latest
     timeout-minutes: 45
 

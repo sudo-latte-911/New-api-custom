@@ -28,6 +28,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   formatDashboardPercent,
   formatDashboardTps,
+  formatDashboardTtftMs,
   formatTokensInMillions,
 } from '@/features/dashboard/lib'
 import type { DashboardGroupMetricItem } from '@/features/dashboard/types'
@@ -40,7 +41,8 @@ function makeGroupMetric(
   group: string,
   tokenUsed: number,
   cacheHitRate: number | null,
-  tps: number | null
+  tps: number | null,
+  ttftP90Ms: number | null
 ): DashboardGroupMetricItem {
   return {
     group,
@@ -51,6 +53,7 @@ function makeGroupMetric(
     cache_hit_rate: cacheHitRate,
     output_tokens: 500,
     tps,
+    ttft_p90_ms: ttftP90Ms,
   }
 }
 
@@ -61,12 +64,15 @@ describe('dashboard formatting helpers', () => {
     expect(formatTokensInMillions(12_345_678, 'en-US')).toBe('12.35M')
   })
 
-  it('formats cache percentages and TPS safely', () => {
+  it('formats cache percentages, TPS, and TTFT P90 in ms safely', () => {
     expect(formatDashboardPercent(null, 'en-US')).toBe('--')
     expect(formatDashboardPercent(68.42, 'en-US')).toBe('68.42%')
     expect(formatDashboardTps(null)).toBe('--')
     expect(formatDashboardTps(62.5)).toBe('62.5 t/s')
     expect(formatDashboardTps(1450)).toBe('1.4K t/s')
+    expect(formatDashboardTtftMs(null, 'en-US')).toBe('--')
+    expect(formatDashboardTtftMs(420, 'en-US')).toBe('420 ms')
+    expect(formatDashboardTtftMs(2903, 'en-US')).toBe('2,903 ms')
   })
 })
 
@@ -91,15 +97,15 @@ describe('LogStatCards', () => {
     cleanup()
   })
 
-  it('renders tokens in M, unified cache hit rate, average TPS, and expandable per-group breakdown', async () => {
+  it('renders tokens in M, unified cache hit rate, average TPS, TTFT P90, and expandable per-group breakdown', async () => {
     const groups = [
-      makeGroupMetric('claude-pro', 12_000_000, 81.25, 92.4),
-      makeGroupMetric('gpt-vip', 345_678, 42.1, 61.5),
-      makeGroupMetric('gemini-edge', 200_000, null, 45.2),
-      makeGroupMetric('deepseek', 150_000, 15.0, 38.0),
-      makeGroupMetric('qwen', 120_000, 22.5, 41.1),
-      makeGroupMetric('default', 90_000, 10.0, 30.0),
-      makeGroupMetric('glm-backup', 50_000, 5.5, 25.0),
+      makeGroupMetric('claude-pro', 12_000_000, 81.25, 92.4, 412),
+      makeGroupMetric('gpt-vip', 345_678, 42.1, 61.5, 890),
+      makeGroupMetric('gemini-edge', 200_000, null, 45.2, 650),
+      makeGroupMetric('deepseek', 150_000, 15.0, 38.0, 1250),
+      makeGroupMetric('qwen', 120_000, 22.5, 41.1, null),
+      makeGroupMetric('default', 90_000, 10.0, 30.0, 310),
+      makeGroupMetric('glm-backup', 50_000, 5.5, 25.0, 740),
     ]
 
     vi.spyOn(api, 'get').mockImplementation(async (url) => {
@@ -128,6 +134,7 @@ describe('LogStatCards', () => {
             data: {
               overall_cache_hit_rate: 76.42,
               overall_tps: 74.8,
+              overall_ttft_p90_ms: 890,
               groups,
             },
           },
@@ -141,7 +148,11 @@ describe('LogStatCards', () => {
     expect(await screen.findByText('12.35M')).toBeInTheDocument()
     expect(screen.getByText('76.42%')).toBeInTheDocument()
     expect(screen.getByText('74.8 t/s')).toBeInTheDocument()
-    expect(screen.getByText('Group cache rate & TPS')).toBeInTheDocument()
+    expect(screen.getByText('First-token latency [P90]')).toBeInTheDocument()
+    expect(screen.getAllByText('890 ms').length).toBeGreaterThanOrEqual(1)
+    expect(
+      screen.getByText('Group cache rate, TPS & TTFT [P90]')
+    ).toBeInTheDocument()
 
     // Separate Cache Read / Cache Write and Average TPM cards should no longer appear.
     expect(screen.queryByText('Cache Read')).not.toBeInTheDocument()
@@ -157,6 +168,43 @@ describe('LogStatCards', () => {
     fireEvent.click(screen.getByRole('button', { name: /Show all \(7\)/i }))
     await waitFor(() => {
       expect(screen.getByText('glm-backup')).toBeInTheDocument()
+    })
+  })
+
+  it('refetches dashboard data when refreshKey increments', async () => {
+    const getSpy = vi.spyOn(api, 'get').mockImplementation(async (url) => {
+      if (url === '/api/data') {
+        return {
+          data: {
+            success: true,
+            data: [],
+          },
+        }
+      }
+      if (url === '/api/data/group-metrics') {
+        return {
+          data: {
+            success: true,
+            data: {
+              overall_cache_hit_rate: null,
+              overall_tps: null,
+              overall_ttft_p90_ms: null,
+              groups: [],
+            },
+          },
+        }
+      }
+      return { data: { success: true, data: {} } }
+    })
+
+    const { rerender } = render(<LogStatCards refreshKey={0} />)
+    await waitFor(() => {
+      expect(getSpy).toHaveBeenCalledTimes(2)
+    })
+
+    rerender(<LogStatCards refreshKey={1} />)
+    await waitFor(() => {
+      expect(getSpy).toHaveBeenCalledTimes(4)
     })
   })
 })

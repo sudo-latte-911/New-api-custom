@@ -19,7 +19,9 @@ For commercial licensing, please contact support@quantumnous.com
 export {
   cleanFilters,
   buildQueryParams,
+  detectQuickRangeDays,
   getSavedGranularity,
+  granularityForRangeDays,
   saveGranularity,
   getDefaultDays,
   getSavedChartPreferences,
@@ -46,5 +48,6 @@ export {
   formatTokensInMillions,
   formatDashboardPercent,
   formatDashboardTps,
+  formatDashboardTtftMs,
 } from './stats'
 export { getPreviewText } from './text'

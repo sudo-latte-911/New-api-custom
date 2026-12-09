@@ -72,6 +72,19 @@ export function formatDashboardTps(tps: number | null | undefined): string {
   return `${tps.toFixed(tps < 10 ? 2 : 1)} t/s`
 }
 
+export function formatDashboardTtftMs(
+  ms: number | null | undefined,
+  locale?: Intl.LocalesArgument
+): string {
+  if (ms === null || ms === undefined || !Number.isFinite(ms) || ms <= 0) {
+    return '--'
+  }
+  const formatted = Intl.NumberFormat(locale, {
+    maximumFractionDigits: 0,
+  }).format(Math.round(ms))
+  return `${formatted} ms`
+}
+
 /**
  * Calculate aggregated statistics from quota data
  */

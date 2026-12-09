@@ -110,7 +110,7 @@ describe('AstraModelMatrix', () => {
       models: [
         {
           id: 1,
-          model_name: 'gpt-5.4-astra',
+          model_name: 'gpt-6-astra',
           quota_type: 0,
           model_ratio: 1,
           completion_ratio: 2,
@@ -144,7 +144,7 @@ describe('AstraModelMatrix', () => {
     await renderWithRouter(<AstraModelMatrix />)
 
     expect(screen.getByText('2 Live Online Models')).toBeInTheDocument()
-    expect(screen.getByText('gpt-5.4-astra')).toBeInTheDocument()
+    expect(screen.getByText('gpt-6-astra')).toBeInTheDocument()
 
     const throughputTab = screen.getByRole('tab', {
       name: 'Streaming Throughput',

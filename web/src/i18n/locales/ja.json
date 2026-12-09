@@ -8005,6 +8005,11 @@
     "Million tokens (M)": "百万トークン (M)",
     "Output tokens per second": "1秒あたりの出力トークン数",
     "Show all ({{count}})": "すべて表示 ({{count}})",
-    "TPS": "TPS"
+    "TPS": "TPS",
+    "First-token latency [P90]": "初回トークン遅延 [P90]",
+    "Group cache rate, TPS & TTFT [P90]": "グループ別キャッシュ率・TPS・TTFT [P90]",
+    "Grouped by model group (ms)": "モデルグループ別に集計（ms）",
+    "TTFT [P90]": "TTFT [P90]",
+    "Token Usage Trend": "トークン使用推移"
   }
 }

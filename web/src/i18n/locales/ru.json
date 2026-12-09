@@ -8005,6 +8005,11 @@
     "Million tokens (M)": "Миллионы токенов (M)",
     "Output tokens per second": "Исходящих токенов в секунду",
     "Show all ({{count}})": "Показать все ({{count}})",
-    "TPS": "TPS"
+    "TPS": "TPS",
+    "First-token latency [P90]": "Задержка первого токена [P90]",
+    "Group cache rate, TPS & TTFT [P90]": "Доля кеша, TPS и TTFT [P90] по группам",
+    "Grouped by model group (ms)": "Расчёт по группам моделей (мс)",
+    "TTFT [P90]": "TTFT [P90]",
+    "Token Usage Trend": "Динамика использования токенов"
   }
 }

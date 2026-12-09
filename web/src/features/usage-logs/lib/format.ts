@@ -339,11 +339,89 @@ export function hasAnyCacheTokens(
   return (
     (other.cache_tokens || 0) > 0 ||
     (other.image_cache_tokens || 0) > 0 ||
+    (other.cache_write_tokens || 0) > 0 ||
     (other.cache_creation_tokens || 0) > 0 ||
     (other.cache_creation_tokens_5m || 0) > 0 ||
     (other.cache_creation_tokens_1h || 0) > 0 ||
     (other.cache_creation_tokens_12h || 0) > 0
   )
+}
+
+/**
+ * Resolve total cache-write tokens for a consume log from explicit
+ * `cache_write_tokens`, split 5m/1h writes, or legacy `cache_creation_tokens`.
+ */
+export function getLogCacheWriteTokens(
+  other: LogOtherData | null | undefined
+): number {
+  if (!other) return 0
+  if (isPositiveFiniteNumber(other.cache_write_tokens)) {
+    return other.cache_write_tokens
+  }
+  const cacheWrite5m = isPositiveFiniteNumber(other.cache_creation_tokens_5m)
+    ? other.cache_creation_tokens_5m
+    : 0
+  const cacheWrite1h = isPositiveFiniteNumber(other.cache_creation_tokens_1h)
+    ? other.cache_creation_tokens_1h
+    : 0
+  const split = cacheWrite5m + cacheWrite1h
+  if (split > 0) return split
+  return isPositiveFiniteNumber(other.cache_creation_tokens)
+    ? other.cache_creation_tokens
+    : 0
+}
+
+/**
+ * Compute per-request cache hit rate (%) matching sub2api V2 semantics:
+ * - Claude: `prompt_tokens + writeTokens + readTokens`
+ * - OpenAI/other with `input_tokens_total`: `max(input_tokens_total, readTokens)`
+ * - Fallback: `max(prompt_tokens, readTokens)`
+ * Returns null when cache reads are absent (omitting uncached and cold write-only rows).
+ */
+export function computeLogCacheHitRate(
+  promptTokens: number,
+  other: LogOtherData | null | undefined
+): number | null {
+  if (!other) return null
+  const readTokens = isPositiveFiniteNumber(other.cache_tokens)
+    ? other.cache_tokens
+    : 0
+  if (readTokens <= 0) return null
+
+  const writeTokens = getLogCacheWriteTokens(other)
+  const prompt = isPositiveFiniteNumber(promptTokens) ? promptTokens : 0
+  const explicitTotal = isPositiveFiniteNumber(other.input_tokens_total)
+    ? other.input_tokens_total
+    : 0
+
+  let totalInput: number
+  if (other.claude === true) {
+    totalInput = prompt + writeTokens + readTokens
+  } else if (explicitTotal > 0) {
+    totalInput = Math.max(explicitTotal, readTokens)
+  } else {
+    totalInput = Math.max(prompt, readTokens)
+  }
+
+  if (totalInput <= 0) return null
+  const rawPct = (readTokens * 100) / totalInput
+  const clamped = Math.min(100, Math.max(0, rawPct))
+  return Math.round(clamped * 10) / 10
+}
+
+export function formatLogCacheHitRate(rate: number | null): string | null {
+  if (rate == null || !Number.isFinite(rate)) return null
+  return `${Number(rate.toFixed(1))}%`
+}
+
+export function getCacheHitRateBadgeClass(rate: number): string {
+  if (rate >= 70) {
+    return 'border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
+  }
+  if (rate >= 30) {
+    return 'border-amber-500/30 bg-amber-500/10 text-amber-600 dark:text-amber-400'
+  }
+  return 'border-border/60 bg-muted/50 text-muted-foreground'
 }
 
 export function getTieredBillingSummary(

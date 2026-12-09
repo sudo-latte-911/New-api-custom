@@ -23,6 +23,7 @@ import {
   Database,
   Gauge,
   Zap,
+  Timer,
   Flame,
   TrendingUp,
   Activity,
@@ -97,6 +98,14 @@ export function useModelStatCardsConfig(): StatCardConfig[] {
       icon: Zap,
       iconTone: 'warning',
       getValue: (stat) => stat?.avgTps ?? null,
+    },
+    {
+      key: 'ttftP90',
+      title: t('First-token latency [P90]'),
+      description: t('Grouped by model group (ms)'),
+      icon: Timer,
+      iconTone: 'info',
+      getValue: (stat) => stat?.ttftP90 ?? null,
     },
   ]
 }

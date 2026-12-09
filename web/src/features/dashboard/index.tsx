@@ -16,6 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
+import { useQueryClient } from '@tanstack/react-query'
 import { getRouteApi, useNavigate } from '@tanstack/react-router'
 import { Eye, EyeOff } from 'lucide-react'
 import { useState, useCallback, useMemo, lazy, Suspense } from 'react'
@@ -32,18 +33,22 @@ import {
   TooltipTrigger,
 } from '@/components/ui/tooltip'
 import { ROLE } from '@/lib/roles'
+import { getRollingDateRange } from '@/lib/time'
 import { cn } from '@/lib/utils'
 import { useAuthStore } from '@/stores/auth-store'
 
 import { ModelsChartPreferences } from './components/models/models-chart-preferences'
 import { ModelsFilter } from './components/models/models-filter-dialog'
+import { ModelsQuickToolbar } from './components/models/models-quick-toolbar'
 import { OverviewDashboard } from './components/overview/overview-dashboard'
 import { DEFAULT_TIME_GRANULARITY } from './constants'
 import {
   buildDefaultDashboardFilters,
+  detectQuickRangeDays,
   getDefaultDays,
   getSavedChartPreferences,
   getSavedGranularity,
+  granularityForRangeDays,
   saveChartPreferences,
 } from './lib'
 import {
@@ -67,6 +72,7 @@ const LOG_STAT_CARD_FALLBACK_KEYS = [
   'cache-hit-rate',
   'average-rpm',
   'average-tps',
+  'ttft-p90',
 ] as const
 const PERFORMANCE_METRIC_FALLBACK_KEYS = [
   'success-rate',
@@ -117,7 +123,7 @@ const LazyFlowCharts = lazy(() =>
 function LogStatCardsFallback() {
   return (
     <div className='overflow-hidden rounded-lg border'>
-      <div className='divide-border/60 grid min-w-0 grid-cols-2 divide-x sm:grid-cols-3 lg:grid-cols-6'>
+      <div className='divide-border/60 grid min-w-0 grid-cols-2 divide-x sm:grid-cols-3 lg:grid-cols-7'>
         {LOG_STAT_CARD_FALLBACK_KEYS.map((key, index) => (
           <div
             key={key}
@@ -198,6 +204,7 @@ const SECTION_META: Record<DashboardSectionId, { titleKey: string }> = {
 export function Dashboard() {
   const { t } = useTranslation()
   const navigate = useNavigate()
+  const queryClient = useQueryClient()
   const params = route.useParams()
   const userRole = useAuthStore((state) => state.auth.user?.role)
   const activeSection = (params.section ??
@@ -205,6 +212,7 @@ export function Dashboard() {
 
   const [modelData, setModelData] = useState<QuotaDataItem[]>([])
   const [dataLoading, setDataLoading] = useState(false)
+  const [refreshNonce, setRefreshNonce] = useState(0)
   const [chartPreferences, setChartPreferences] =
     useState<DashboardChartPreferences>(() => getSavedChartPreferences())
   const [modelFilters, setModelFilters] = useState<DashboardFilters>(() =>
@@ -247,6 +255,32 @@ export function Dashboard() {
     []
   )
 
+  const handleQuickRangeSelect = useCallback((days: number) => {
+    const { start, end } = getRollingDateRange(days)
+    setModelFilters((prev) => ({
+      ...prev,
+      start_timestamp: start,
+      end_timestamp: end,
+      time_granularity: granularityForRangeDays(days),
+    }))
+  }, [])
+
+  const handleRefreshModels = useCallback(() => {
+    const activeDays = detectQuickRangeDays(modelFilters)
+    if (activeDays != null) {
+      const { start, end } = getRollingDateRange(activeDays)
+      setModelFilters((prev) => ({
+        ...prev,
+        start_timestamp: start,
+        end_timestamp: end,
+      }))
+    }
+    setRefreshNonce((prev) => prev + 1)
+    void queryClient.invalidateQueries({
+      queryKey: ['dashboard-perf-metrics-summary'],
+    })
+  }, [modelFilters, queryClient])
+
   const meta = SECTION_META[activeSection] ?? SECTION_META.overview
   const isAdmin = Boolean(userRole && userRole >= ROLE.ADMIN)
   const visibleSections = useMemo(
@@ -270,6 +304,12 @@ export function Dashboard() {
   const modelActions =
     activeSection === 'models' ? (
       <>
+        <ModelsQuickToolbar
+          currentFilters={modelFilters}
+          loading={dataLoading}
+          onSelectRange={handleQuickRangeSelect}
+          onRefresh={handleRefreshModels}
+        />
         <ModelsChartPreferences
           preferences={chartPreferences}
           onPreferencesChange={handleChartPreferencesChange}
@@ -356,6 +396,7 @@ export function Dashboard() {
                 <Suspense fallback={<LogStatCardsFallback />}>
                   <LazyLogStatCards
                     filters={modelFilters}
+                    refreshKey={refreshNonce}
                     onDataUpdate={handleDataUpdate}
                   />
                 </Suspense>

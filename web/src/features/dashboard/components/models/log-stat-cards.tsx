@@ -33,6 +33,7 @@ import {
   calculateDashboardStats,
   formatDashboardPercent,
   formatDashboardTps,
+  formatDashboardTtftMs,
   formatTokensInMillions,
   getDefaultDays,
 } from '@/features/dashboard/lib'
@@ -49,6 +50,7 @@ import { useAuthStore } from '@/stores/auth-store'
 
 interface LogStatCardsProps {
   filters?: DashboardFilters
+  refreshKey?: number
   onDataUpdate?: (data: QuotaDataItem[], loading: boolean) => void
 }
 
@@ -84,9 +86,10 @@ export function LogStatCards(props: LogStatCardsProps) {
 
   const [timeRangeMinutes, setTimeRangeMinutes] = useState(0)
 
-  const { filters, onDataUpdate } = props
+  const { filters, onDataUpdate, refreshKey = 0 } = props
 
   useEffect(() => {
+    if (refreshKey < 0) return
     const abortController = new AbortController()
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setLoading(true)
@@ -136,7 +139,7 @@ export function LogStatCards(props: LogStatCardsProps) {
     return () => {
       abortController.abort()
     }
-  }, [filters, isAdmin, onDataUpdate])
+  }, [filters, isAdmin, onDataUpdate, refreshKey])
 
   const adaptedStats: Record<string, number | null> = {
     rpm: stats?.totalCount ?? 0,
@@ -144,6 +147,7 @@ export function LogStatCards(props: LogStatCardsProps) {
     tpm: stats?.totalTokens ?? 0,
     cacheHitRate: groupMetrics?.overall_cache_hit_rate ?? null,
     avgTps: groupMetrics?.overall_tps ?? null,
+    ttftP90: groupMetrics?.overall_ttft_p90_ms ?? null,
   }
 
   const locale = toIntlLocale(i18n.resolvedLanguage || i18n.language)
@@ -167,6 +171,9 @@ export function LogStatCards(props: LogStatCardsProps) {
     } else if (config.key === 'avgTps') {
       const tpsDisplay = formatDashboardTps(rawValue)
       formatted = { displayValue: tpsDisplay, fullValue: tpsDisplay }
+    } else if (config.key === 'ttftP90') {
+      const ttftDisplay = formatDashboardTtftMs(rawValue, locale)
+      formatted = { displayValue: ttftDisplay, fullValue: ttftDisplay }
     } else {
       formatted = formatStatNumber(rawValue ?? 0, locale)
     }
@@ -190,7 +197,7 @@ export function LogStatCards(props: LogStatCardsProps) {
 
   return (
     <div className='overflow-hidden rounded-lg border'>
-      <div className='divide-border/60 grid min-w-0 grid-cols-2 divide-x sm:grid-cols-3 lg:grid-cols-6'>
+      <div className='divide-border/60 grid min-w-0 grid-cols-2 divide-x sm:grid-cols-3 lg:grid-cols-7'>
         {items.map((it, idx) => {
           const Icon = it.icon
           let valueContent
@@ -268,7 +275,7 @@ export function LogStatCards(props: LogStatCardsProps) {
           <div className='mb-2.5 flex flex-wrap items-center justify-between gap-2'>
             <div className='flex items-center gap-2'>
               <span className='text-xs font-semibold'>
-                {t('Group cache rate & TPS')}
+                {t('Group cache rate, TPS & TTFT [P90]')}
               </span>
               <Badge variant='secondary' className='tabular-nums'>
                 {groups.length}
@@ -302,7 +309,7 @@ export function LogStatCards(props: LogStatCardsProps) {
                     {formatTokensInMillions(group.token_used, locale)}
                   </span>
                 </div>
-                <div className='grid grid-cols-2 gap-2 text-xs'>
+                <div className='grid grid-cols-3 gap-2 text-xs'>
                   <div className='flex flex-col'>
                     <span className='text-muted-foreground text-[11px]'>
                       {t('Cache hit rate')}
@@ -317,6 +324,14 @@ export function LogStatCards(props: LogStatCardsProps) {
                     </span>
                     <span className='font-mono font-semibold tabular-nums'>
                       {formatDashboardTps(group.tps)}
+                    </span>
+                  </div>
+                  <div className='flex flex-col'>
+                    <span className='text-muted-foreground text-[11px]'>
+                      {t('TTFT [P90]')}
+                    </span>
+                    <span className='font-mono font-semibold tabular-nums'>
+                      {formatDashboardTtftMs(group.ttft_p90_ms, locale)}
                     </span>
                   </div>
                 </div>

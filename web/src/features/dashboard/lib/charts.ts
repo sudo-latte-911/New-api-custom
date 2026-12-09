@@ -27,6 +27,8 @@ import type {
 import { getCurrencyDisplay } from '@/lib/currency'
 import { formatChartTime, type TimeGranularity } from '@/lib/time'
 
+import { formatTokensInMillions } from './stats'
+
 type TFunction = (key: string) => string
 type TooltipLineItem = {
   key: string
@@ -48,6 +50,13 @@ export function getDashboardChartColors(domainLength: number): string[] {
   return (scheme?.scheme ?? []).filter(
     (color): color is string => typeof color === 'string'
   )
+}
+
+function formatCompactTokens(tokens: number): string {
+  if (!Number.isFinite(tokens) || tokens <= 0) return '0'
+  if (tokens >= 1_000_000) return `${(tokens / 1_000_000).toFixed(2)}M`
+  if (tokens >= 1_000) return `${(tokens / 1_000).toFixed(1)}K`
+  return Math.round(tokens).toLocaleString()
 }
 
 function renderQuotaCompat(rawQuota: number, digits = 4): string {
@@ -183,42 +192,52 @@ export function processChartData(
         stack: true,
         legends: { visible: true, selectMode: 'single' },
       },
-      spec_model_line: {
+      spec_token_trend: {
         type: 'area',
-        data: [{ id: 'lineData', values: [] }],
+        data: [{ id: 'tokenTrendData', values: [] }],
         xField: 'Time',
-        yField: 'Count',
-        seriesField: 'Model',
-        legends: { visible: true, selectMode: 'single' },
+        yField: 'Tokens',
+        seriesField: 'Series',
+        legends: { visible: true, orient: 'top', position: 'start' },
         title: {
-          visible: true,
-          text: tt('Call Trend'),
+          visible: false,
         },
       },
-      spec_rank_bar: {
-        type: 'bar',
-        data: [{ id: 'rankData', values: [] }],
-        xField: 'Model',
-        yField: 'Count',
-        seriesField: 'Model',
-        legends: { visible: true, selectMode: 'single' },
+      spec_cost_trend: {
+        type: 'area',
+        data: [{ id: 'costTrendData', values: [] }],
+        xField: 'Time',
+        yField: 'Cost',
+        seriesField: 'Series',
+        legends: { visible: false },
         title: {
-          visible: true,
-          text: tt('Call Count Ranking'),
+          visible: false,
         },
       },
       totalQuotaDisplay: formatQuotaTotal(0),
+      totalTokensDisplay: '0M',
       totalCountDisplay: formatInt(0),
     }
   }
 
-  const { config } = getCurrencyDisplay()
+  const { config, meta } = getCurrencyDisplay()
   const quotaPerUnit = config.quotaPerUnit
+  const exchangeRate = 'exchangeRate' in meta ? meta.exchangeRate : 1
+  const currencySymbol = 'symbol' in meta ? meta.symbol : '$'
 
   // Aggregate all metrics by time and model
   const timeModelMap = new Map<
     string,
     Map<string, { quota: number; count: number; tokens: number }>
+  >()
+  const timeTotalsMap = new Map<
+    string,
+    {
+      tokens: number
+      cacheRead: number
+      cacheWrite: number
+      quota: number
+    }
   >()
   const modelTotalsMap = new Map<
     string,
@@ -237,6 +256,8 @@ export function processChartData(
     const quota = Number(item.quota) || 0
     const count = Number(item.count) || 0
     const tokens = Number(item.token_used) || 0
+    const cacheRead = Math.max(0, Number(item.cache_read_tokens) || 0)
+    const cacheWrite = Math.max(0, Number(item.cache_creation_tokens) || 0)
 
     // Aggregate by time and model
     let modelMap = timeModelMap.get(timeKey)
@@ -249,6 +270,19 @@ export function processChartData(
       quota: existing.quota + quota,
       count: existing.count + count,
       tokens: existing.tokens + tokens,
+    })
+
+    const existingTimeTotal = timeTotalsMap.get(timeKey) || {
+      tokens: 0,
+      cacheRead: 0,
+      cacheWrite: 0,
+      quota: 0,
+    }
+    timeTotalsMap.set(timeKey, {
+      tokens: existingTimeTotal.tokens + tokens,
+      cacheRead: existingTimeTotal.cacheRead + cacheRead,
+      cacheWrite: existingTimeTotal.cacheWrite + cacheWrite,
+      quota: existingTimeTotal.quota + quota,
     })
 
     // Calculate totals
@@ -392,68 +426,89 @@ export function processChartData(
     }
   })
 
-  // Line chart: model call trend (top models + "Other" bucket)
-  const MAX_TREND_MODELS = 20
-  const rankedTrendModels = [...modelTotalsMap.entries()]
-    .map(([model, stats]) => ({
-      Model: model,
-      Count: Number(stats.count) || 0,
-    }))
-    .sort((a, b) => b.Count - a.Count)
-  const topTrendModels = rankedTrendModels
-    .slice(0, MAX_TREND_MODELS)
-    .map((item) => item.Model)
-  const otherTrendModels = rankedTrendModels
-    .slice(MAX_TREND_MODELS)
-    .map((item) => item.Model)
+  // Token & Cost trend series (modeled on lcodex TokenUsageTrend)
+  const totalTokensRaw = [...timeTotalsMap.values()].reduce(
+    (sum, item) => sum + item.tokens,
+    0
+  )
+  const totalCacheReadRaw = [...timeTotalsMap.values()].reduce(
+    (sum, item) => sum + item.cacheRead,
+    0
+  )
+  const totalCacheWriteRaw = [...timeTotalsMap.values()].reduce(
+    (sum, item) => sum + item.cacheWrite,
+    0
+  )
 
-  const modelLineValues: Array<{
-    Time: string
-    Model: string
-    Count: number
-  }> = []
-  chartTimes.forEach((time) => {
-    const timeData = topTrendModels.map((model) => {
-      const stats = timeModelMap.get(time)?.get(model)
-      return {
-        Time: time,
-        Model: model,
-        Count: Number(stats?.count) || 0,
-      }
+  const tokenTrendSeries: Array<{
+    key: string
+    color: string
+    pick: (entry: {
+      tokens: number
+      cacheRead: number
+      cacheWrite: number
+    }) => number
+  }> = [
+    {
+      key: tt('Total Tokens'),
+      color: '#6366f1',
+      pick: (entry) => entry.tokens,
+    },
+  ]
+  if (totalCacheReadRaw > 0) {
+    tokenTrendSeries.push({
+      key: tt('Cache Read'),
+      color: '#10b981',
+      pick: (entry) => entry.cacheRead,
     })
-    if (otherTrendModels.length > 0) {
-      const otherCount = otherTrendModels.reduce((sum, model) => {
-        const stats = timeModelMap.get(time)?.get(model)
-        return sum + (Number(stats?.count) || 0)
-      }, 0)
-      timeData.push({
+  }
+  if (totalCacheWriteRaw > 0) {
+    tokenTrendSeries.push({
+      key: tt('Cache Write'),
+      color: '#f59e0b',
+      pick: (entry) => entry.cacheWrite,
+    })
+  }
+
+  const tokenTrendValues: Array<{
+    Time: string
+    Series: string
+    Tokens: number
+  }> = []
+  const costTrendLabel = tt('Cost')
+  const costTrendValues: Array<{
+    Time: string
+    Series: string
+    Cost: number
+    rawQuota: number
+  }> = []
+
+  chartTimes.forEach((time) => {
+    const entry = timeTotalsMap.get(time) || {
+      tokens: 0,
+      cacheRead: 0,
+      cacheWrite: 0,
+      quota: 0,
+    }
+    for (const series of tokenTrendSeries) {
+      tokenTrendValues.push({
         Time: time,
-        Model: otherLabel,
-        Count: otherCount,
+        Series: series.key,
+        Tokens: series.pick(entry),
       })
     }
-    modelLineValues.push(...timeData)
+    const rawQuota = entry.quota
+    const displayCost =
+      meta.kind === 'tokens'
+        ? rawQuota
+        : Number(((rawQuota / quotaPerUnit) * exchangeRate).toFixed(4))
+    costTrendValues.push({
+      Time: time,
+      Series: costTrendLabel,
+      Cost: displayCost,
+      rawQuota,
+    })
   })
-
-  // Rank bar: model call count ranking (top 20 + "Other" bucket)
-  const MAX_RANK_MODELS = 20
-  const allRankValues = [...modelTotalsMap.entries()]
-    .map(([model, stats]) => ({
-      Model: model,
-      Count: Number(stats.count) || 0,
-    }))
-    .sort((a, b) => b.Count - a.Count)
-
-  let rankValues: typeof allRankValues
-  if (allRankValues.length > MAX_RANK_MODELS) {
-    const topModels = allRankValues.slice(0, MAX_RANK_MODELS)
-    const otherCount = allRankValues
-      .slice(MAX_RANK_MODELS)
-      .reduce((sum, item) => sum + item.Count, 0)
-    rankValues = [...topModels, { Model: otherLabel, Count: otherCount }]
-  } else {
-    rankValues = allRankValues
-  }
 
   return {
     spec_pie: {
@@ -579,77 +634,65 @@ export function processChartData(
       background: { fill: 'transparent' },
       animation: true,
     },
-    spec_model_line: {
+    spec_token_trend: {
       type: 'area',
-      data: [{ id: 'lineData', values: modelLineValues }],
+      data: [{ id: 'tokenTrendData', values: tokenTrendValues }],
       xField: 'Time',
-      yField: 'Count',
-      seriesField: 'Model',
+      yField: 'Tokens',
+      seriesField: 'Series',
       stack: false,
-      legends: { visible: true, selectMode: 'single' },
-      color: modelColor,
-      title: {
-        visible: true,
-        text: tt('Call Trend'),
+      legends: { visible: true, orient: 'top', position: 'start' },
+      color: {
+        type: 'ordinal',
+        domain: tokenTrendSeries.map((s) => s.key),
+        range: tokenTrendSeries.map((s) => s.color),
       },
+      title: {
+        visible: false,
+      },
+      axes: [
+        {
+          orient: 'left',
+          label: {
+            formatMethod: (text: string) =>
+              formatCompactTokens(Number(text) || 0),
+          },
+        },
+        { orient: 'bottom' },
+      ],
       tooltip: {
         mark: {
           content: [
             {
-              key: (datum: Record<string, unknown>) => datum?.Model,
-              value: (datum: Record<string, unknown>) =>
-                formatInt(Number(datum?.Count) || 0),
+              key: (datum: Record<string, unknown>) => datum?.Series,
+              value: (datum: Record<string, unknown>) => {
+                const v = Number(datum?.Tokens) || 0
+                return `${formatCompactTokens(v)} (${formatInt(v)})`
+              },
             },
           ],
         },
         dimension: {
           content: [
             {
-              key: (datum: Record<string, unknown>) => datum?.Model,
-              value: (datum: Record<string, unknown>) =>
-                Number(datum?.Count) || 0,
+              key: (datum: Record<string, unknown>) => datum?.Series,
+              value: (datum: Record<string, unknown>) => {
+                const v = Number(datum?.Tokens) || 0
+                return `${formatCompactTokens(v)} (${formatInt(v)})`
+              },
             },
           ],
-          updateContent: (
-            array: Array<{
-              key: string
-              value: string | number
-            }>
-          ) => {
-            const modelItems = array.filter(
-              (item) => !isOtherTooltipKey(item.key)
-            )
-            const otherItems = array.filter((item) =>
-              isOtherTooltipKey(item.key)
-            )
-            modelItems.sort(
-              (a, b) => (Number(b.value) || 0) - (Number(a.value) || 0)
-            )
-            array = [...modelItems, ...otherItems]
-
-            let sum = 0
-            for (let i = 0; i < array.length; i++) {
-              const v = Number(array[i].value) || 0
-              sum += v
-              array[i].value = formatInt(v)
-            }
-            array.unshift({
-              key: tt('Total:'),
-              value: formatInt(sum),
-            })
-            return array
-          },
         },
       },
       area: {
         style: {
-          fillOpacity: 0.08,
+          fillOpacity: 0.14,
           curveType: 'monotone',
         },
       },
       line: {
         style: {
-          lineWidth: 2,
+          lineWidth: 2.2,
           curveType: 'monotone',
         },
       },
@@ -657,38 +700,69 @@ export function processChartData(
       background: { fill: 'transparent' },
       animation: true,
     },
-    spec_rank_bar: {
-      type: 'bar',
-      data: [{ id: 'rankData', values: rankValues }],
-      xField: 'Model',
-      yField: 'Count',
-      seriesField: 'Model',
-      legends: { visible: true, selectMode: 'single' },
-      color: modelColor,
+    spec_cost_trend: {
+      type: 'area',
+      data: [{ id: 'costTrendData', values: costTrendValues }],
+      xField: 'Time',
+      yField: 'Cost',
+      seriesField: 'Series',
+      stack: false,
+      legends: { visible: false },
+      color: ['#10b981'],
       title: {
-        visible: true,
-        text: tt('Call Count Ranking'),
+        visible: false,
       },
-      bar: {
-        state: {
-          hover: { stroke: '#000', lineWidth: 1 },
+      axes: [
+        {
+          orient: 'left',
+          label: {
+            formatMethod: (text: string) => {
+              const v = Number(text) || 0
+              if (meta.kind === 'tokens') return formatCompactTokens(v)
+              return `${currencySymbol}${v.toFixed(2)}`
+            },
+          },
         },
-      },
+        { orient: 'bottom' },
+      ],
       tooltip: {
         mark: {
           content: [
             {
-              key: (datum: Record<string, unknown>) => datum?.Model,
+              key: (datum: Record<string, unknown>) => datum?.Series,
               value: (datum: Record<string, unknown>) =>
-                formatInt(Number(datum?.Count) || 0),
+                formatQuotaValue(Number(datum?.rawQuota) || 0),
+            },
+          ],
+        },
+        dimension: {
+          content: [
+            {
+              key: (datum: Record<string, unknown>) => datum?.Series,
+              value: (datum: Record<string, unknown>) =>
+                formatQuotaValue(Number(datum?.rawQuota) || 0),
             },
           ],
         },
       },
+      area: {
+        style: {
+          fillOpacity: 0.16,
+          curveType: 'monotone',
+        },
+      },
+      line: {
+        style: {
+          lineWidth: 2.2,
+          curveType: 'monotone',
+        },
+      },
+      point: { visible: false },
       background: { fill: 'transparent' },
       animation: true,
     },
     totalQuotaDisplay: formatQuotaTotal(totalQuotaRaw),
+    totalTokensDisplay: formatTokensInMillions(totalTokensRaw),
     totalCountDisplay: formatInt(totalTimes),
   }
 }

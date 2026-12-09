@@ -76,6 +76,8 @@ import { cn } from '@/lib/utils'
 import { AuditDetailFields } from '../../audit/components/audit-detail-fields'
 import type { UsageLog } from '../../data/schema'
 import {
+  computeLogCacheHitRate,
+  formatLogCacheHitRate,
   parseLogOther,
   getParamOverrideActionLabel,
   parseAuditLine,
@@ -436,6 +438,16 @@ function TokenBreakdown(props: { log: UsageLog; other: LogOtherData }) {
     rows.push({
       label: t('Cache Read'),
       value: cacheRead.toLocaleString(),
+    })
+  }
+
+  const cacheHitRateText = formatLogCacheHitRate(
+    computeLogCacheHitRate(promptTokens, other)
+  )
+  if (cacheHitRateText != null) {
+    rows.push({
+      label: t('Cache hit rate'),
+      value: cacheHitRateText,
     })
   }
 

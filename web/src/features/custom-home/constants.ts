@@ -28,7 +28,7 @@ export const CAPABILITY_SCENARIOS: CapabilityScenario[] = [
   {
     id: 'reasoning',
     labelKey: 'Deep Reasoning',
-    model: 'gpt-5.4-astra',
+    model: 'gpt-6-astra',
     iconKey: 'OpenAI',
     endpoint: '/v1/responses',
     promptKey:
@@ -117,8 +117,8 @@ export const CAPABILITY_SCENARIOS: CapabilityScenario[] = [
 
 export const BENCHMARK_MODELS: BenchmarkModelItem[] = [
   {
-    id: 'gpt-5-astra',
-    name: 'GPT-5.4 Astra',
+    id: 'gpt-6-astra',
+    name: 'GPT-6 Astra',
     provider: 'OpenAI',
     iconKey: 'OpenAI',
     intelligence: 96.4,

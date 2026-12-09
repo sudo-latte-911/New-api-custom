@@ -195,7 +195,7 @@ export interface DashboardFilters {
 
 export type ConsumptionDistributionChartType = 'bar' | 'area'
 
-export type ModelAnalyticsChartTab = 'trend' | 'proportion' | 'top'
+export type ModelAnalyticsChartTab = 'trend' | 'proportion'
 
 export interface DashboardChartPreferences {
   consumptionDistributionChart: ConsumptionDistributionChartType
@@ -242,9 +242,10 @@ export interface ProcessedChartData {
   spec_pie: VChartSpec
   spec_line: VChartSpec
   spec_area: VChartSpec
-  spec_model_line: VChartSpec
-  spec_rank_bar: VChartSpec
+  spec_token_trend: VChartSpec
+  spec_cost_trend: VChartSpec
   totalQuotaDisplay: string
+  totalTokensDisplay: string
   totalCountDisplay: string
 }
 
@@ -288,10 +289,12 @@ export interface DashboardGroupMetricItem {
   cache_hit_rate: number | null
   output_tokens: number
   tps: number | null
+  ttft_p90_ms: number | null
 }
 
 export interface DashboardGroupMetricsResult {
   overall_cache_hit_rate: number | null
   overall_tps: number | null
+  overall_ttft_p90_ms: number | null
   groups: DashboardGroupMetricItem[]
 }

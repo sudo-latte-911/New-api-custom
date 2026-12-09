@@ -25,6 +25,13 @@ type DashboardPerfGroupRow struct {
 	RequestCount int64  `gorm:"column:request_count"`
 	OutputTokens int64  `gorm:"column:output_tokens"`
 	GenerationMs int64  `gorm:"column:generation_ms"`
+	TtftSumMs    int64  `gorm:"column:ttft_sum_ms"`
+	TtftCount    int64  `gorm:"column:ttft_count"`
+}
+
+type DashboardLogFrtRow struct {
+	GroupName string `gorm:"column:group_name"`
+	Other     string `gorm:"column:other"`
 }
 
 func resolveMainGroupCol() string {
@@ -99,7 +106,7 @@ func GetDashboardPerfByGroup(startTime, endTime int64) ([]DashboardPerfGroupRow,
 	}
 	groupCol := resolveMainGroupCol()
 	query := DB.Model(&PerfMetric{}).
-		Select(groupCol + " AS group_name, COALESCE(SUM(request_count), 0) AS request_count, COALESCE(SUM(output_tokens), 0) AS output_tokens, COALESCE(SUM(generation_ms), 0) AS generation_ms")
+		Select(groupCol + " AS group_name, COALESCE(SUM(request_count), 0) AS request_count, COALESCE(SUM(output_tokens), 0) AS output_tokens, COALESCE(SUM(generation_ms), 0) AS generation_ms, COALESCE(SUM(ttft_sum_ms), 0) AS ttft_sum_ms, COALESCE(SUM(ttft_count), 0) AS ttft_count")
 	if startTime > 0 {
 		hourStart := startTime - (startTime % 3600)
 		query = query.Where("bucket_ts >= ?", hourStart)
@@ -109,6 +116,33 @@ func GetDashboardPerfByGroup(startTime, endTime int64) ([]DashboardPerfGroupRow,
 	}
 	var rows []DashboardPerfGroupRow
 	err := query.Group(groupCol).Having("SUM(request_count) > 0").Find(&rows).Error
+	return rows, err
+}
+
+func GetDashboardLogFrtSamples(startTime, endTime int64, username string, userID int, limit int) ([]DashboardLogFrtRow, error) {
+	if LOG_DB == nil {
+		return nil, nil
+	}
+	if limit <= 0 {
+		limit = 10000
+	}
+	groupCol := resolveLogGroupCol()
+	query := LOG_DB.Table("logs").
+		Select(groupCol+" AS group_name, other").
+		Where("type = ? AND other <> ''", LogTypeConsume)
+	if startTime > 0 {
+		query = query.Where("created_at >= ?", startTime)
+	}
+	if endTime > 0 {
+		query = query.Where("created_at <= ?", endTime)
+	}
+	if userID > 0 {
+		query = query.Where("user_id = ?", userID)
+	} else if username != "" {
+		query = query.Where("username = ?", username)
+	}
+	var rows []DashboardLogFrtRow
+	err := query.Order("created_at DESC").Limit(limit).Find(&rows).Error
 	return rows, err
 }
 

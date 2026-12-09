@@ -30,9 +30,18 @@ import { Button } from '@/components/ui/button'
 import { getUserAvatarFallback, getUserAvatarStyle } from '@/lib/avatar'
 import dayjs from '@/lib/dayjs'
 import { formatLogQuota, formatTimestampToDate } from '@/lib/format'
+import { cn } from '@/lib/utils'
 
 import type { UsageLog } from '../data/schema'
-import { formatModelName, logTokenName, parseLogOther } from '../lib/format'
+import {
+  computeLogCacheHitRate,
+  formatLogCacheHitRate,
+  formatModelName,
+  getCacheHitRateBadgeClass,
+  getLogCacheWriteTokens,
+  logTokenName,
+  parseLogOther,
+} from '../lib/format'
 import {
   getLogTypeConfig,
   isDisplayableLogType,
@@ -128,11 +137,9 @@ export function CommonLogMobileCard<TData>(props: {
   const contentCell = props.cells.get('content')
   const channelCell = props.cells.get('channel')
   const cacheRead = other?.cache_tokens || 0
-  const cacheWrite =
-    (other?.cache_creation_tokens_5m || 0) +
-      (other?.cache_creation_tokens_1h || 0) ||
-    other?.cache_creation_tokens ||
-    0
+  const cacheWrite = getLogCacheWriteTokens(other)
+  const cacheHitRate = computeLogCacheHitRate(log.prompt_tokens, other)
+  const cacheHitRateText = formatLogCacheHitRate(cacheHitRate)
   const showTokens =
     displayable &&
     props.cells.has('prompt_tokens') &&
@@ -310,6 +317,17 @@ export function CommonLogMobileCard<TData>(props: {
           {cacheWrite > 0 && (
             <span>
               {t('Cache')} ↑ {cacheWrite.toLocaleString()}
+            </span>
+          )}
+          {cacheHitRate != null && cacheHitRateText != null && (
+            <span
+              title={`${t('Cache hit rate')}: ${cacheHitRateText}`}
+              className={cn(
+                'inline-flex items-center rounded border px-1 py-px font-mono text-[10px] leading-tight font-medium tabular-nums',
+                getCacheHitRateBadgeClass(cacheHitRate)
+              )}
+            >
+              {cacheHitRateText}
             </span>
           )}
         </div>

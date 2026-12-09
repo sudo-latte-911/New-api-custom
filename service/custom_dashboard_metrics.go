@@ -1,10 +1,12 @@
 package service
 
 import (
+	"math"
 	"sort"
 	"strings"
 
 	"github.com/QuantumNous/new-api/model"
+	"github.com/tidwall/gjson"
 )
 
 type DashboardGroupMetricItem struct {
@@ -16,11 +18,13 @@ type DashboardGroupMetricItem struct {
 	CacheHitRate        *float64 `json:"cache_hit_rate"`
 	OutputTokens        int64    `json:"output_tokens"`
 	Tps                 *float64 `json:"tps"`
+	TtftP90Ms           *float64 `json:"ttft_p90_ms"`
 }
 
 type DashboardGroupMetricsResult struct {
 	OverallCacheHitRate *float64                   `json:"overall_cache_hit_rate"`
 	OverallTps          *float64                   `json:"overall_tps"`
+	OverallTtftP90Ms    *float64                   `json:"overall_ttft_p90_ms"`
 	Groups              []DashboardGroupMetricItem `json:"groups"`
 }
 
@@ -31,6 +35,7 @@ type groupAccumulator struct {
 	cacheRead      int64
 	cacheInput     int64
 	hasCacheBucket bool
+	frtSamples     []float64
 }
 
 func normalizeDashboardGroupName(raw string) string {
@@ -51,6 +56,25 @@ func clampPercent(v float64) float64 {
 	return roundTwoDecimals(v)
 }
 
+func computePercentileMs(samples []float64, percentile float64) *float64 {
+	if len(samples) == 0 {
+		return nil
+	}
+	sorted := make([]float64, len(samples))
+	copy(sorted, samples)
+	sort.Float64s(sorted)
+
+	idx := int(math.Ceil(percentile*float64(len(sorted)))) - 1
+	if idx < 0 {
+		idx = 0
+	}
+	if idx >= len(sorted) {
+		idx = len(sorted) - 1
+	}
+	val := math.Round(sorted[idx])
+	return &val
+}
+
 func BuildDashboardGroupMetrics(startTime, endTime int64, username string, userID int) (*DashboardGroupMetricsResult, error) {
 	trimmedUsername := strings.TrimSpace(username)
 	isSiteWide := userID == 0 && trimmedUsername == ""
@@ -60,6 +84,10 @@ func BuildDashboardGroupMetrics(startTime, endTime int64, username string, userI
 		return nil, err
 	}
 	logRows, err := model.GetDashboardLogsByGroup(startTime, endTime, trimmedUsername, userID)
+	if err != nil {
+		return nil, err
+	}
+	frtRows, err := model.GetDashboardLogFrtSamples(startTime, endTime, trimmedUsername, userID, 10000)
 	if err != nil {
 		return nil, err
 	}
@@ -93,6 +121,24 @@ func BuildDashboardGroupMetrics(startTime, endTime int64, username string, userI
 		acc.log.TpsDurationSec += max(0, row.TpsDurationSec)
 	}
 
+	var allFrtSamples []float64
+	for _, row := range frtRows {
+		res := gjson.Get(row.Other, "frt")
+		if !res.Exists() {
+			continue
+		}
+		v := res.Float()
+		if math.IsNaN(v) || math.IsInf(v, 0) || v <= 0 || v >= 3_600_000 {
+			continue
+		}
+		acc := getOrCreate(row.GroupName)
+		acc.frtSamples = append(acc.frtSamples, v)
+		allFrtSamples = append(allFrtSamples, v)
+	}
+
+	var overallPerfTtftSumMs int64
+	var overallPerfTtftCount int64
+
 	if isSiteWide {
 		perfRows, err := model.GetDashboardPerfByGroup(startTime, endTime)
 		if err != nil {
@@ -103,6 +149,10 @@ func BuildDashboardGroupMetrics(startTime, endTime int64, username string, userI
 			acc.perf.RequestCount += max(0, row.RequestCount)
 			acc.perf.OutputTokens += max(0, row.OutputTokens)
 			acc.perf.GenerationMs += max(0, row.GenerationMs)
+			acc.perf.TtftSumMs += max(0, row.TtftSumMs)
+			acc.perf.TtftCount += max(0, row.TtftCount)
+			overallPerfTtftSumMs += max(0, row.TtftSumMs)
+			overallPerfTtftCount += max(0, row.TtftCount)
 		}
 
 		cacheStats, err := model.GetChannelCacheStatsByRange(startTime, endTime)
@@ -181,6 +231,14 @@ func BuildDashboardGroupMetrics(startTime, endTime int64, username string, userI
 			overallTpsSec += float64(acc.log.TpsDurationSec)
 		}
 
+		var ttftP90Ms *float64
+		if len(acc.frtSamples) > 0 {
+			ttftP90Ms = computePercentileMs(acc.frtSamples, 0.90)
+		} else if isSiteWide && acc.perf.TtftCount > 0 && acc.perf.TtftSumMs > 0 {
+			val := math.Round(float64(acc.perf.TtftSumMs) / float64(acc.perf.TtftCount))
+			ttftP90Ms = &val
+		}
+
 		result.Groups = append(result.Groups, DashboardGroupMetricItem{
 			Group:               groupName,
 			RequestCount:        reqCount,
@@ -190,6 +248,7 @@ func BuildDashboardGroupMetrics(startTime, endTime int64, username string, userI
 			CacheHitRate:        cacheHitRate,
 			OutputTokens:        outputTokens,
 			Tps:                 tps,
+			TtftP90Ms:           ttftP90Ms,
 		})
 	}
 
@@ -210,6 +269,12 @@ func BuildDashboardGroupMetrics(startTime, endTime int64, username string, userI
 	if overallTpsSec > 0 && overallTpsTokens > 0 {
 		overallTps := roundTwoDecimals(overallTpsTokens / overallTpsSec)
 		result.OverallTps = &overallTps
+	}
+	if len(allFrtSamples) > 0 {
+		result.OverallTtftP90Ms = computePercentileMs(allFrtSamples, 0.90)
+	} else if isSiteWide && overallPerfTtftCount > 0 && overallPerfTtftSumMs > 0 {
+		val := math.Round(float64(overallPerfTtftSumMs) / float64(overallPerfTtftCount))
+		result.OverallTtftP90Ms = &val
 	}
 
 	return result, nil

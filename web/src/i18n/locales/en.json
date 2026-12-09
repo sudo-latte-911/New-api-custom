@@ -8005,6 +8005,11 @@
     "Million tokens (M)": "Million tokens (M)",
     "Output tokens per second": "Output tokens per second",
     "Show all ({{count}})": "Show all ({{count}})",
-    "TPS": "TPS"
+    "TPS": "TPS",
+    "First-token latency [P90]": "First-token latency [P90]",
+    "Group cache rate, TPS & TTFT [P90]": "Group cache rate, TPS & TTFT [P90]",
+    "Grouped by model group (ms)": "Grouped by model group (ms)",
+    "TTFT [P90]": "TTFT [P90]",
+    "Token Usage Trend": "Token Usage Trend"
   }
 }

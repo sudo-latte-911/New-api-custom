@@ -41,13 +41,7 @@ let themeManagerPromise: Promise<
   (typeof import('@visactor/vchart'))['ThemeManager']
 > | null = null
 
-type ChartSpecKey = 'spec_model_line' | 'spec_pie' | 'spec_rank_bar'
-
-const CHART_SPEC_KEYS: Record<ModelAnalyticsChartTab, ChartSpecKey> = {
-  trend: 'spec_model_line',
-  proportion: 'spec_pie',
-  top: 'spec_rank_bar',
-}
+type TokenTrendMetric = 'token' | 'cost'
 
 interface ModelChartsProps {
   data: QuotaDataItem[]
@@ -64,18 +58,20 @@ export function ModelCharts(props: ModelChartsProps) {
     '--radius-md',
     `${customization.preset}:${customization.radius}`
   )
-  const [activeTab, setActiveTab] = useState<ModelAnalyticsChartTab>(
-    props.defaultChartTab ?? 'trend'
-  )
+  const [tabOverride, setTabOverride] = useState<{
+    base?: ModelAnalyticsChartTab
+    tab: ModelAnalyticsChartTab
+  } | null>(null)
+  const activeTab =
+    tabOverride && tabOverride.base === props.defaultChartTab
+      ? tabOverride.tab
+      : (props.defaultChartTab ?? 'trend')
+  const [trendMetric, setTrendMetric] = useState<TokenTrendMetric>('token')
   const [themeReady, setThemeReady] = useState(false)
   const themeManagerRef = useRef<
     (typeof import('@visactor/vchart'))['ThemeManager'] | null
   >(null)
   const timeGranularity = props.timeGranularity ?? DEFAULT_TIME_GRANULARITY
-
-  useEffect(() => {
-    if (props.defaultChartTab) setActiveTab(props.defaultChartTab)
-  }, [props.defaultChartTab])
 
   useEffect(() => {
     const updateTheme = async () => {
@@ -107,10 +103,24 @@ export function ModelCharts(props: ModelChartsProps) {
     [props.data, props.loading, timeGranularity, t, chartRadius]
   )
 
-  const spec = chartData[CHART_SPEC_KEYS[activeTab]]
+  let spec = chartData.spec_pie
+  let headerTotal = chartData.totalCountDisplay
+  if (activeTab === 'trend') {
+    if (trendMetric === 'cost') {
+      spec = chartData.spec_cost_trend
+      headerTotal = chartData.totalQuotaDisplay
+    } else {
+      spec = chartData.spec_token_trend
+      headerTotal = chartData.totalTokensDisplay
+    }
+  }
+
+  const headerTitle =
+    activeTab === 'trend' ? t('Token Usage Trend') : t('Model Call Analytics')
   const specType = typeof spec?.type === 'string' ? spec.type : activeTab
   const chartKey = [
     activeTab,
+    trendMetric,
     specType,
     props.loading ? 'loading' : 'ready',
     props.data.length,
@@ -125,29 +135,63 @@ export function ModelCharts(props: ModelChartsProps) {
           <IconBadge tone='chart-4' size='sm'>
             <PieChartIcon />
           </IconBadge>
-          <div className='text-sm font-semibold'>
-            {t('Model Call Analytics')}
-          </div>
+          <div className='text-sm font-semibold'>{headerTitle}</div>
           <span className='text-muted-foreground text-xs'>
-            {t('Total:')} {chartData.totalCountDisplay}
+            {t('Total:')} {headerTotal}
           </span>
         </div>
 
-        <div className='bg-muted/60 inline-flex h-7 w-full overflow-x-auto rounded-lg border p-0.5 sm:h-8 sm:w-auto'>
-          {MODEL_ANALYTICS_CHART_OPTIONS.map((tab) => (
-            <button
-              key={tab.value}
-              type='button'
-              onClick={() => setActiveTab(tab.value)}
-              className={`shrink-0 rounded-md px-3 text-xs font-medium transition-colors ${
-                activeTab === tab.value
-                  ? 'bg-background text-foreground shadow-sm'
-                  : 'text-muted-foreground hover:text-foreground'
-              }`}
-            >
-              {t(tab.labelKey)}
-            </button>
-          ))}
+        <div className='flex flex-wrap items-center gap-2'>
+          {activeTab === 'trend' && (
+            <div className='bg-muted/40 inline-flex h-7 items-center gap-0.5 rounded-lg border p-0.5 sm:h-8'>
+              <button
+                type='button'
+                aria-pressed={trendMetric === 'token'}
+                onClick={() => setTrendMetric('token')}
+                className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
+                  trendMetric === 'token'
+                    ? 'bg-background text-foreground shadow-sm'
+                    : 'text-muted-foreground hover:text-foreground'
+                }`}
+              >
+                {t('Token')}
+              </button>
+              <button
+                type='button'
+                aria-pressed={trendMetric === 'cost'}
+                onClick={() => setTrendMetric('cost')}
+                className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
+                  trendMetric === 'cost'
+                    ? 'bg-background text-foreground shadow-sm'
+                    : 'text-muted-foreground hover:text-foreground'
+                }`}
+              >
+                {t('Cost')}
+              </button>
+            </div>
+          )}
+
+          <div className='bg-muted/60 inline-flex h-7 w-full overflow-x-auto rounded-lg border p-0.5 sm:h-8 sm:w-auto'>
+            {MODEL_ANALYTICS_CHART_OPTIONS.map((tab) => (
+              <button
+                key={tab.value}
+                type='button'
+                onClick={() =>
+                  setTabOverride({
+                    base: props.defaultChartTab,
+                    tab: tab.value,
+                  })
+                }
+                className={`shrink-0 rounded-md px-3 text-xs font-medium transition-colors ${
+                  activeTab === tab.value
+                    ? 'bg-background text-foreground shadow-sm'
+                    : 'text-muted-foreground hover:text-foreground'
+                }`}
+              >
+                {t(tab.labelKey)}
+              </button>
+            ))}
+          </div>
         </div>
       </div>
 

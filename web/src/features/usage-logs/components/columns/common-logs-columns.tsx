@@ -56,8 +56,12 @@ import { useSystemConfigStore } from '@/stores/system-config-store'
 import { LOG_TYPE_ALL_VALUE } from '../../constants'
 import type { UsageLog } from '../../data/schema'
 import {
-  formatModelName,
+  computeLogCacheHitRate,
   decodeBillingExprB64,
+  formatLogCacheHitRate,
+  formatModelName,
+  getCacheHitRateBadgeClass,
+  getLogCacheWriteTokens,
   getTieredBillingSummary,
   hasAnyCacheTokens,
   parseLogOther,
@@ -745,12 +749,9 @@ export function useCommonLogsColumns(
           }
 
           const cacheReadTokens = other?.cache_tokens || 0
-          const cacheWrite5m = other?.cache_creation_tokens_5m || 0
-          const cacheWrite1h = other?.cache_creation_tokens_1h || 0
-          const hasSplitCache = cacheWrite5m > 0 || cacheWrite1h > 0
-          const cacheWriteTokens = hasSplitCache
-            ? cacheWrite5m + cacheWrite1h
-            : other?.cache_creation_tokens || 0
+          const cacheWriteTokens = getLogCacheWriteTokens(other)
+          const cacheHitRate = computeLogCacheHitRate(promptTokens, other)
+          const cacheHitRateText = formatLogCacheHitRate(cacheHitRate)
 
           return (
             <div className='flex flex-col gap-0.5'>
@@ -759,7 +760,7 @@ export function useCommonLogsColumns(
                 {completionTokens.toLocaleString()}
               </span>
               {(cacheReadTokens > 0 || cacheWriteTokens > 0) && (
-                <div className='flex items-center gap-1 text-[11px]'>
+                <div className='flex flex-wrap items-center gap-1 text-[11px]'>
                   {cacheReadTokens > 0 && (
                     <span className='text-muted-foreground/60'>
                       {t('Cache')}↓ {cacheReadTokens.toLocaleString()}
@@ -768,6 +769,17 @@ export function useCommonLogsColumns(
                   {cacheWriteTokens > 0 && (
                     <span className='text-muted-foreground/60'>
                       ↑ {cacheWriteTokens.toLocaleString()}
+                    </span>
+                  )}
+                  {cacheHitRate != null && cacheHitRateText != null && (
+                    <span
+                      title={`${t('Cache hit rate')}: ${cacheHitRateText}`}
+                      className={cn(
+                        'inline-flex items-center rounded border px-1 py-px font-mono text-[10px] leading-tight font-medium tabular-nums',
+                        getCacheHitRateBadgeClass(cacheHitRate)
+                      )}
+                    >
+                      {cacheHitRateText}
                     </span>
                   )}
                 </div>

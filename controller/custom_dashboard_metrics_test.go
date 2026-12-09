@@ -1,6 +1,7 @@
 package controller
 
 import (
+	"fmt"
 	"path/filepath"
 	"testing"
 	"time"
@@ -14,6 +15,10 @@ import (
 	"github.com/stretchr/testify/require"
 	"gorm.io/gorm"
 )
+
+func fmtFrtOther(ms float64) string {
+	return fmt.Sprintf(`{"frt":%v}`, ms)
+}
 
 func setupDashboardMetricsTestDB(t *testing.T) int64 {
 	t.Helper()
@@ -116,29 +121,34 @@ func TestCustomDashboardGroupMetricsSiteWideAndUserFallback(t *testing.T) {
 		TokenUsed: 200,
 	}).Error)
 
-	// Seed consume logs for user-scoped / username-scoped fallback (CompletionTokens / UseTime).
-	require.NoError(t, model.LOG_DB.Table("logs").Create(&model.Log{
-		UserId:           1,
-		Username:         "alice",
-		CreatedAt:        hourBucket + 60,
-		Type:             model.LogTypeConsume,
-		Group:            "vip",
-		ModelName:        "gpt-4o",
-		PromptTokens:     1000,
-		CompletionTokens: 200,
-		UseTime:          4, // 50 t/s
-	}).Error)
-	require.NoError(t, model.LOG_DB.Table("logs").Create(&model.Log{
-		UserId:           1,
-		Username:         "alice",
-		CreatedAt:        hourBucket + 120,
-		Type:             model.LogTypeConsume,
-		Group:            "vip",
-		ModelName:        "gpt-4o",
-		PromptTokens:     1000,
-		CompletionTokens: 200,
-		UseTime:          0, // zero UseTime ignored in TPS sum
-	}).Error)
+	// Seed consume logs for user-scoped / username-scoped fallback (CompletionTokens / UseTime & FRT P90).
+	for i := 1; i <= 8; i++ {
+		useTime := 0
+		compTok := 0
+		if i == 1 {
+			useTime = 4
+			compTok = 200
+		} else if i == 2 {
+			useTime = 0
+			compTok = 200
+		}
+		promptTok := 0
+		if i <= 2 {
+			promptTok = 1000
+		}
+		require.NoError(t, model.LOG_DB.Table("logs").Create(&model.Log{
+			UserId:           1,
+			Username:         "alice",
+			CreatedAt:        hourBucket + int64(i*10),
+			Type:             model.LogTypeConsume,
+			Group:            "vip",
+			ModelName:        "gpt-4o",
+			PromptTokens:     promptTok,
+			CompletionTokens: compTok,
+			UseTime:          useTime,
+			Other:            fmtFrtOther(float64(i * 100)),
+		}).Error)
+	}
 	require.NoError(t, model.LOG_DB.Table("logs").Create(&model.Log{
 		UserId:           1,
 		Username:         "alice",
@@ -148,8 +158,10 @@ func TestCustomDashboardGroupMetricsSiteWideAndUserFallback(t *testing.T) {
 		ModelName:        "claude-3-7-sonnet",
 		PromptTokens:     500, // equals write-only cache_creation -> write-only cold omission
 		CompletionTokens: 300,
-		UseTime:          0, // no UseTime -> nil TPS for alice's claude
+		UseTime:          0,              // no UseTime -> nil TPS for alice's claude
+		Other:            `{"frt":-500}`, // negative FRT must be ignored
 	}).Error)
+	// Bob contributes 900ms and 1000ms to vip so site-wide vip has [100..1000] -> P90 = 900ms
 	require.NoError(t, model.LOG_DB.Table("logs").Create(&model.Log{
 		UserId:           2,
 		Username:         "bob",
@@ -160,6 +172,16 @@ func TestCustomDashboardGroupMetricsSiteWideAndUserFallback(t *testing.T) {
 		PromptTokens:     800,
 		CompletionTokens: 200,
 		UseTime:          2,
+		Other:            `{"frt":900}`,
+	}).Error)
+	require.NoError(t, model.LOG_DB.Table("logs").Create(&model.Log{
+		UserId:    2,
+		Username:  "bob",
+		CreatedAt: hourBucket + 250,
+		Type:      model.LogTypeConsume,
+		Group:     "vip",
+		ModelName: "gpt-4o",
+		Other:     `{"frt":1000}`,
 	}).Error)
 
 	// Seed site-wide perf_metrics + channel_cache_stats (persisted + pending delta).
@@ -171,6 +193,8 @@ func TestCustomDashboardGroupMetricsSiteWideAndUserFallback(t *testing.T) {
 		SuccessCount: 3,
 		OutputTokens: 600,
 		GenerationMs: 10_000, // 60.0 t/s
+		TtftSumMs:    1500,
+		TtftCount:    3,
 	}))
 	require.NoError(t, model.UpsertPerfMetric(&model.PerfMetric{
 		ModelName:    "claude-3-7-sonnet",
@@ -180,6 +204,8 @@ func TestCustomDashboardGroupMetricsSiteWideAndUserFallback(t *testing.T) {
 		SuccessCount: 1,
 		OutputTokens: 300,
 		GenerationMs: 3_000, // 100.0 t/s
+		TtftSumMs:    450,
+		TtftCount:    1,
 	}))
 	require.NoError(t, model.UpsertChannelCacheStat(&model.ChannelCacheStat{
 		GroupName:        "vip",
@@ -203,15 +229,21 @@ func TestCustomDashboardGroupMetricsSiteWideAndUserFallback(t *testing.T) {
 	assert.InDelta(t, 75.0, *siteWide.Groups[0].CacheHitRate, 0.01)
 	require.NotNil(t, siteWide.Groups[0].Tps)
 	assert.InDelta(t, 60.0, *siteWide.Groups[0].Tps, 0.01)
+	require.NotNil(t, siteWide.Groups[0].TtftP90Ms)
+	assert.InDelta(t, 900.0, *siteWide.Groups[0].TtftP90Ms, 0.01)
 
 	assert.Equal(t, "claude", siteWide.Groups[1].Group)
 	require.NotNil(t, siteWide.Groups[1].CacheHitRate)
 	assert.InDelta(t, 20.0, *siteWide.Groups[1].CacheHitRate, 0.01)
 	require.NotNil(t, siteWide.Groups[1].Tps)
 	assert.InDelta(t, 100.0, *siteWide.Groups[1].Tps, 0.01)
+	// claude only had negative FRT log -> falls back to perf_metrics TtftSumMs/TtftCount = 450ms
+	require.NotNil(t, siteWide.Groups[1].TtftP90Ms)
+	assert.InDelta(t, 450.0, *siteWide.Groups[1].TtftP90Ms, 0.01)
 
 	assert.Equal(t, "default", siteWide.Groups[2].Group)
 	assert.Nil(t, siteWide.Groups[2].Tps)
+	assert.Nil(t, siteWide.Groups[2].TtftP90Ms)
 
 	// Overall weighted cache rate across all groups: (750 + 200 + 0) / (1000 + 1000 + 200) = 43.18%
 	require.NotNil(t, siteWide.OverallCacheHitRate)
@@ -219,6 +251,9 @@ func TestCustomDashboardGroupMetricsSiteWideAndUserFallback(t *testing.T) {
 	// Overall weighted TPS: (600 + 300) / (10 + 3) = 69.23 t/s
 	require.NotNil(t, siteWide.OverallTps)
 	assert.InDelta(t, 69.23, *siteWide.OverallTps, 0.02)
+	// Overall P90 across 10 valid frt samples [100..1000] = 900ms
+	require.NotNil(t, siteWide.OverallTtftP90Ms)
+	assert.InDelta(t, 900.0, *siteWide.OverallTtftP90Ms, 0.01)
 
 	// 2. User-scoped (alice, userID=1) isolates away bob and uses logs CompletionTokens/UseTime fallback.
 	aliceRes, err := service.BuildDashboardGroupMetrics(startTs, endTs, "", 1)
@@ -233,11 +268,15 @@ func TestCustomDashboardGroupMetricsSiteWideAndUserFallback(t *testing.T) {
 	// alice vip TPS: 200 / 4 = 50.0 t/s (row with UseTime=0 ignored)
 	require.NotNil(t, aliceRes.Groups[0].Tps)
 	assert.InDelta(t, 50.0, *aliceRes.Groups[0].Tps, 0.01)
+	// alice vip has [100..800] (8 samples) -> ceil(0.9*8)-1 = 7 -> 800ms
+	require.NotNil(t, aliceRes.Groups[0].TtftP90Ms)
+	assert.InDelta(t, 800.0, *aliceRes.Groups[0].TtftP90Ms, 0.01)
 
-	// alice claude write-only cold request -> nil CacheHitRate, UseTime=0 -> nil Tps
+	// alice claude write-only cold request -> nil CacheHitRate, UseTime=0 -> nil Tps, negative frt -> nil TtftP90Ms
 	assert.Equal(t, "claude", aliceRes.Groups[1].Group)
 	assert.Nil(t, aliceRes.Groups[1].CacheHitRate)
 	assert.Nil(t, aliceRes.Groups[1].Tps)
+	assert.Nil(t, aliceRes.Groups[1].TtftP90Ms)
 
 	// 3. Username filter matches same user isolation without leaking bob's default group
 	aliceByName, err := service.BuildDashboardGroupMetrics(startTs, endTs, "alice", 0)

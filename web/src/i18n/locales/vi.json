@@ -8005,6 +8005,11 @@
     "Million tokens (M)": "Triệu token (M)",
     "Output tokens per second": "Số token đầu ra mỗi giây",
     "Show all ({{count}})": "Hiện tất cả ({{count}})",
-    "TPS": "TPS"
+    "TPS": "TPS",
+    "First-token latency [P90]": "Độ trễ token đầu [P90]",
+    "Group cache rate, TPS & TTFT [P90]": "Tỷ lệ cache, TPS & TTFT [P90] theo nhóm",
+    "Grouped by model group (ms)": "Tính theo nhóm mô hình (ms)",
+    "TTFT [P90]": "TTFT [P90]",
+    "Token Usage Trend": "Xu hướng sử dụng Token"
   }
 }
