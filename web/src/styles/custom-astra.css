@@ -16,8 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-/* ── LDLS Astra Global Theme Preset & Default Monochrome Chrome ─────────── */
-body:not([data-theme-preset]),
+/* ── LDLS Astra Optional Theme Preset ──────────────────────────────────── */
 [data-theme-preset='ldls-astra'] {
   --background: oklch(0.985 0 0);
   --foreground: oklch(0.145 0 0);
@@ -59,7 +58,6 @@ body:not([data-theme-preset]),
   --sidebar-ring: oklch(0.58 0.19 272);
 }
 
-.dark body:not([data-theme-preset]),
 .dark [data-theme-preset='ldls-astra'] {
   --background: oklch(0.145 0.005 275);
   --foreground: oklch(0.97 0.003 275);

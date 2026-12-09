@@ -274,3 +274,24 @@ export interface FAQItem {
   question: string
   answer: string
 }
+
+// ============================================================================
+// Group Metrics Types (Cache Hit Rate & TPS)
+// ============================================================================
+
+export interface DashboardGroupMetricItem {
+  group: string
+  request_count: number
+  token_used: number
+  cache_read_tokens: number
+  cache_creation_tokens: number
+  cache_hit_rate: number | null
+  output_tokens: number
+  tps: number | null
+}
+
+export interface DashboardGroupMetricsResult {
+  overall_cache_hit_rate: number | null
+  overall_tps: number | null
+  groups: DashboardGroupMetricItem[]
+}

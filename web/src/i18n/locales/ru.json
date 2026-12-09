@@ -7998,6 +7998,13 @@
     "Waiting to start...": "Ожидание запуска...",
     "What the channel status page shows and how background status polling runs.": "Настройки отображения страницы статуса каналов и фонового опроса.",
     "What to delete": "Что удалить",
-    "{{count}} models available in this group.": "В этой группе доступно {{count}} моделей."
+    "{{count}} models available in this group.": "В этой группе доступно {{count}} моделей.",
+    "Average TPS": "Средний TPS",
+    "Group cache rate & TPS": "Доля кеша и TPS по группам",
+    "Grouped by model group": "Расчёт по группам моделей",
+    "Million tokens (M)": "Миллионы токенов (M)",
+    "Output tokens per second": "Исходящих токенов в секунду",
+    "Show all ({{count}})": "Показать все ({{count}})",
+    "TPS": "TPS"
   }
 }

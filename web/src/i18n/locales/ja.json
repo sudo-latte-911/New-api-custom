@@ -7998,6 +7998,13 @@
     "Waiting to start...": "開始を待機しています...",
     "What the channel status page shows and how background status polling runs.": "チャネルステータスページの表示内容とバックグラウンドポーリングの動作を設定します。",
     "What to delete": "削除対象",
-    "{{count}} models available in this group.": "このグループでは {{count}} 個のモデルが利用可能です。"
+    "{{count}} models available in this group.": "このグループでは {{count}} 個のモデルが利用可能です。",
+    "Average TPS": "平均 TPS",
+    "Group cache rate & TPS": "グループ別キャッシュ率・TPS",
+    "Grouped by model group": "モデルグループ別に集計",
+    "Million tokens (M)": "百万トークン (M)",
+    "Output tokens per second": "1秒あたりの出力トークン数",
+    "Show all ({{count}})": "すべて表示 ({{count}})",
+    "TPS": "TPS"
   }
 }

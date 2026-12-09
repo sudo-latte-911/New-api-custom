@@ -7998,6 +7998,13 @@
     "Waiting to start...": "En attente de démarrage...",
     "What the channel status page shows and how background status polling runs.": "Contenu affiché sur la page d'état des canaux et fonctionnement des sondes en arrière-plan.",
     "What to delete": "Éléments à supprimer",
-    "{{count}} models available in this group.": "{{count}} modèles disponibles dans ce groupe."
+    "{{count}} models available in this group.": "{{count}} modèles disponibles dans ce groupe.",
+    "Average TPS": "TPS moyen",
+    "Group cache rate & TPS": "Taux de cache et TPS par groupe",
+    "Grouped by model group": "Calculé par groupe de modèles",
+    "Million tokens (M)": "Millions de tokens (M)",
+    "Output tokens per second": "Tokens en sortie par seconde",
+    "Show all ({{count}})": "Tout afficher ({{count}})",
+    "TPS": "TPS"
   }
 }

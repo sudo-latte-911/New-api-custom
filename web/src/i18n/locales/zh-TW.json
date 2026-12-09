@@ -7998,6 +7998,13 @@
     "Waiting to start...": "等待開始...",
     "What the channel status page shows and how background status polling runs.": "設定通路狀態頁展示內容與背景定時探測輪詢方式。",
     "What to delete": "刪除範圍",
-    "{{count}} models available in this group.": "此分組共有 {{count}} 個可用模型。"
+    "{{count}} models available in this group.": "此分組共有 {{count}} 個可用模型。",
+    "Average TPS": "平均 TPS",
+    "Group cache rate & TPS": "分組快取率與 TPS",
+    "Grouped by model group": "依模型分組計算",
+    "Million tokens (M)": "百萬 tokens (M)",
+    "Output tokens per second": "每秒輸出 token 數",
+    "Show all ({{count}})": "展開全部 ({{count}})",
+    "TPS": "TPS"
   }
 }

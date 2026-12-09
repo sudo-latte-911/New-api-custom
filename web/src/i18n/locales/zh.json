@@ -7998,6 +7998,13 @@
     "Waiting to start...": "等待开始...",
     "What the channel status page shows and how background status polling runs.": "配置渠道状态页展示内容及后台定时探测轮询方式。",
     "What to delete": "删除范围",
-    "{{count}} models available in this group.": "该分组共有 {{count}} 个可用模型。"
+    "{{count}} models available in this group.": "该分组共有 {{count}} 个可用模型。",
+    "Average TPS": "平均 TPS",
+    "Group cache rate & TPS": "分组缓存率与 TPS",
+    "Grouped by model group": "按模型分组计算",
+    "Million tokens (M)": "百万 tokens (M)",
+    "Output tokens per second": "每秒输出 token 数",
+    "Show all ({{count}})": "展开全部 ({{count}})",
+    "TPS": "TPS"
   }
 }

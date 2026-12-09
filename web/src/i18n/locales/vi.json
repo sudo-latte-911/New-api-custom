@@ -7998,6 +7998,13 @@
     "Waiting to start...": "Đang chờ bắt đầu...",
     "What the channel status page shows and how background status polling runs.": "Cấu hình nội dung hiển thị trên trang trạng thái kênh và cách thăm dò nền.",
     "What to delete": "Phạm vi xóa",
-    "{{count}} models available in this group.": "Có {{count}} mô hình khả dụng trong nhóm này."
+    "{{count}} models available in this group.": "Có {{count}} mô hình khả dụng trong nhóm này.",
+    "Average TPS": "TPS trung bình",
+    "Group cache rate & TPS": "Tỷ lệ cache & TPS theo nhóm",
+    "Grouped by model group": "Tính theo từng nhóm mô hình",
+    "Million tokens (M)": "Triệu token (M)",
+    "Output tokens per second": "Số token đầu ra mỗi giây",
+    "Show all ({{count}})": "Hiện tất cả ({{count}})",
+    "TPS": "TPS"
   }
 }

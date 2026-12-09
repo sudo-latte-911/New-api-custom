@@ -19,18 +19,27 @@ For commercial licensing, please contact support@quantumnous.com
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
 import { IconBadge } from '@/components/ui/icon-badge'
 import { Skeleton } from '@/components/ui/skeleton'
-import { getUserQuotaDates } from '@/features/dashboard/api'
+import {
+  getDashboardGroupMetrics,
+  getUserQuotaDates,
+} from '@/features/dashboard/api'
 import { useModelStatCardsConfig } from '@/features/dashboard/hooks/use-dashboard-config'
 import {
   buildQueryParams,
   calculateDashboardStats,
+  formatDashboardPercent,
+  formatDashboardTps,
+  formatTokensInMillions,
   getDefaultDays,
 } from '@/features/dashboard/lib'
 import type {
-  QuotaDataItem,
   DashboardFilters,
+  DashboardGroupMetricsResult,
+  QuotaDataItem,
 } from '@/features/dashboard/types'
 import { toIntlLocale } from '@/i18n/languages'
 import { formatCompactNumber, formatNumber, formatQuota } from '@/lib/format'
@@ -44,6 +53,7 @@ interface LogStatCardsProps {
 }
 
 const MAX_INLINE_STAT_CHARS = 7
+const DEFAULT_VISIBLE_GROUPS = 6
 
 function formatStatNumber(value: number, locale: Intl.LocalesArgument) {
   const fullValue = formatNumber(value, locale)
@@ -59,15 +69,18 @@ function formatStatNumber(value: number, locale: Intl.LocalesArgument) {
 }
 
 export function LogStatCards(props: LogStatCardsProps) {
-  const { i18n } = useTranslation()
+  const { t, i18n } = useTranslation()
   const statCardsConfig = useModelStatCardsConfig()
   const user = useAuthStore((state) => state.auth.user)
   const isAdmin = !!(user?.role && user.role >= 10)
   const [stats, setStats] = useState<ReturnType<
     typeof calculateDashboardStats
   > | null>(null)
+  const [groupMetrics, setGroupMetrics] =
+    useState<DashboardGroupMetricsResult | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(false)
+  const [showAllGroups, setShowAllGroups] = useState(false)
 
   const [timeRangeMinutes, setTimeRangeMinutes] = useState(0)
 
@@ -89,18 +102,30 @@ export function LogStatCards(props: LogStatCardsProps) {
     const timeDiff = (timeRange.end_timestamp - timeRange.start_timestamp) / 60
     setTimeRangeMinutes(timeDiff)
 
-    void getUserQuotaDates(buildQueryParams(timeRange, filters), isAdmin)
-      .then((res) => {
+    const queryParams = buildQueryParams(timeRange, filters)
+
+    void Promise.allSettled([
+      getUserQuotaDates(queryParams, isAdmin),
+      getDashboardGroupMetrics(queryParams, isAdmin),
+    ])
+      .then(([quotaRes, groupRes]) => {
         if (abortController.signal.aborted) return
-        const data = res?.data || []
-        setStats(calculateDashboardStats(data))
-        onDataUpdate?.(data, false)
-      })
-      .catch(() => {
-        if (abortController.signal.aborted) return
-        setStats(null)
-        setError(true)
-        onDataUpdate?.([], false)
+
+        if (quotaRes.status === 'fulfilled') {
+          const data = quotaRes.value?.data || []
+          setStats(calculateDashboardStats(data))
+          onDataUpdate?.(data, false)
+        } else {
+          setStats(null)
+          setError(true)
+          onDataUpdate?.([], false)
+        }
+
+        if (groupRes.status === 'fulfilled' && groupRes.value?.success) {
+          setGroupMetrics(groupRes.value.data ?? null)
+        } else {
+          setGroupMetrics(null)
+        }
       })
       .finally(() => {
         if (!abortController.signal.aborted) {
@@ -113,24 +138,38 @@ export function LogStatCards(props: LogStatCardsProps) {
     }
   }, [filters, isAdmin, onDataUpdate])
 
-  const adaptedStats = {
+  const adaptedStats: Record<string, number | null> = {
     rpm: stats?.totalCount ?? 0,
     quota: stats?.totalQuota ?? 0,
     tpm: stats?.totalTokens ?? 0,
-    cacheRead: stats?.totalCacheReadTokens ?? 0,
-    cacheCreation: stats?.totalCacheCreationTokens ?? 0,
+    cacheHitRate: groupMetrics?.overall_cache_hit_rate ?? null,
+    avgTps: groupMetrics?.overall_tps ?? null,
   }
+
+  const locale = toIntlLocale(i18n.resolvedLanguage || i18n.language)
 
   const items = statCardsConfig.map((config) => {
     const rawValue = config.getValue(adaptedStats, timeRangeMinutes)
-    const locale = toIntlLocale(i18n.resolvedLanguage || i18n.language)
-    const formatted =
-      config.key === 'quota'
-        ? {
-            displayValue: formatQuota(rawValue),
-            fullValue: formatQuota(rawValue),
-          }
-        : formatStatNumber(rawValue, locale)
+    let formatted: { displayValue: string; fullValue: string }
+    if (config.key === 'quota') {
+      const q = formatQuota(rawValue ?? 0)
+      formatted = { displayValue: q, fullValue: q }
+    } else if (config.key === 'tokens') {
+      const raw = rawValue ?? 0
+      const inMillions = formatTokensInMillions(raw, locale)
+      formatted = {
+        displayValue: inMillions,
+        fullValue: `${formatNumber(raw, locale)} (${inMillions})`,
+      }
+    } else if (config.key === 'cacheHitRate') {
+      const pct = formatDashboardPercent(rawValue, locale)
+      formatted = { displayValue: pct, fullValue: pct }
+    } else if (config.key === 'avgTps') {
+      const tpsDisplay = formatDashboardTps(rawValue)
+      formatted = { displayValue: tpsDisplay, fullValue: tpsDisplay }
+    } else {
+      formatted = formatStatNumber(rawValue ?? 0, locale)
+    }
 
     return {
       key: config.key,
@@ -143,9 +182,15 @@ export function LogStatCards(props: LogStatCardsProps) {
     }
   })
 
+  const groups = groupMetrics?.groups ?? []
+  const hasMoreGroups = groups.length > DEFAULT_VISIBLE_GROUPS
+  const visibleGroups = showAllGroups
+    ? groups
+    : groups.slice(0, DEFAULT_VISIBLE_GROUPS)
+
   return (
     <div className='overflow-hidden rounded-lg border'>
-      <div className='divide-border/60 grid min-w-0 grid-cols-2 divide-x sm:grid-cols-3 lg:grid-cols-7'>
+      <div className='divide-border/60 grid min-w-0 grid-cols-2 divide-x sm:grid-cols-3 lg:grid-cols-6'>
         {items.map((it, idx) => {
           const Icon = it.icon
           let valueContent
@@ -217,11 +262,69 @@ export function LogStatCards(props: LogStatCardsProps) {
           )
         })}
       </div>
-      {/*<p className='text-muted-foreground border-t px-3 py-2 text-xs'>*/}
-      {/*  {t(*/}
-      {/*    'Cache usage is recorded only after the upgrade; historical data is not backfilled.'*/}
-      {/*  )}*/}
-      {/*</p>*/}
+
+      {!loading && !error && groups.length > 0 && (
+        <div className='bg-muted/15 border-t px-3 py-3 sm:px-4'>
+          <div className='mb-2.5 flex flex-wrap items-center justify-between gap-2'>
+            <div className='flex items-center gap-2'>
+              <span className='text-xs font-semibold'>
+                {t('Group cache rate & TPS')}
+              </span>
+              <Badge variant='secondary' className='tabular-nums'>
+                {groups.length}
+              </Badge>
+            </div>
+            {hasMoreGroups && (
+              <Button
+                type='button'
+                variant='ghost'
+                size='xs'
+                onClick={() => setShowAllGroups((prev) => !prev)}
+              >
+                {showAllGroups
+                  ? t('Collapse')
+                  : t('Show all ({{count}})', { count: groups.length })}
+              </Button>
+            )}
+          </div>
+
+          <div className='grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4'>
+            {visibleGroups.map((group) => (
+              <div
+                key={group.group}
+                className='bg-card/80 flex min-w-0 flex-col gap-1.5 rounded-lg border px-3 py-2'
+              >
+                <div className='flex items-center justify-between gap-2'>
+                  <span className='truncate text-xs font-semibold'>
+                    {group.group}
+                  </span>
+                  <span className='text-muted-foreground shrink-0 font-mono text-[11px] tabular-nums'>
+                    {formatTokensInMillions(group.token_used, locale)}
+                  </span>
+                </div>
+                <div className='grid grid-cols-2 gap-2 text-xs'>
+                  <div className='flex flex-col'>
+                    <span className='text-muted-foreground text-[11px]'>
+                      {t('Cache hit rate')}
+                    </span>
+                    <span className='font-mono font-semibold tabular-nums'>
+                      {formatDashboardPercent(group.cache_hit_rate, locale)}
+                    </span>
+                  </div>
+                  <div className='flex flex-col'>
+                    <span className='text-muted-foreground text-[11px]'>
+                      {t('TPS')}
+                    </span>
+                    <span className='font-mono font-semibold tabular-nums'>
+                      {formatDashboardTps(group.tps)}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
     </div>
   )
 }

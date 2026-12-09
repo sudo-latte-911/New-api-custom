@@ -219,6 +219,30 @@ func snapshotPendingCacheStats(groups []string, startTs, endTs int64) []model.Ch
 	return out
 }
 
+func getPendingCacheTotalsByRange(startTs, endTs int64) map[string]cacheStatDelta {
+	channelCacheMu.Lock()
+	defer channelCacheMu.Unlock()
+
+	totals := make(map[string]cacheStatDelta)
+	for key, delta := range pendingCacheStats {
+		if delta == nil || delta.requestCount <= 0 {
+			continue
+		}
+		if startTs > 0 && key.bucketTs < startTs {
+			continue
+		}
+		if endTs > 0 && key.bucketTs > endTs {
+			continue
+		}
+		entry := totals[key.group]
+		entry.cacheReadTokens += delta.cacheReadTokens
+		entry.totalInputTokens += delta.totalInputTokens
+		entry.requestCount += delta.requestCount
+		totals[key.group] = entry
+	}
+	return totals
+}
+
 func ClearChannelCacheStats(beforeTs int64) (int64, error) {
 	channelCacheMu.Lock()
 	if beforeTs <= 0 {

@@ -20,8 +20,7 @@ import {
   Hash,
   Coins,
   Layers,
-  Download,
-  Upload,
+  Database,
   Gauge,
   Zap,
   Flame,
@@ -40,7 +39,10 @@ interface StatCardConfig {
   description: string
   icon: LucideIcon
   iconTone: IconBadgeTone
-  getValue: (stat: Record<string, number>, days?: number) => number
+  getValue: (
+    stat: Record<string, number | null>,
+    days?: number
+  ) => number | null
 }
 
 export function useModelStatCardsConfig(): StatCardConfig[] {
@@ -66,26 +68,18 @@ export function useModelStatCardsConfig(): StatCardConfig[] {
     {
       key: 'tokens',
       title: t('Total Tokens'),
-      description: t('Statistical tokens'),
+      description: t('Million tokens (M)'),
       icon: Layers,
       iconTone: 'chart-4',
       getValue: (stat) => stat?.tpm ?? 0,
     },
     {
-      key: 'cacheRead',
-      title: t('Cache Read'),
-      description: t('Statistical tokens'),
-      icon: Download,
+      key: 'cacheHitRate',
+      title: t('Cache hit rate'),
+      description: t('Grouped by model group'),
+      icon: Database,
       iconTone: 'chart-3',
-      getValue: (stat) => stat?.cacheRead ?? 0,
-    },
-    {
-      key: 'cacheCreation',
-      title: t('Cache Write'),
-      description: t('Statistical tokens'),
-      icon: Upload,
-      iconTone: 'chart-5',
-      getValue: (stat) => stat?.cacheCreation ?? 0,
+      getValue: (stat) => stat?.cacheHitRate ?? null,
     },
     {
       key: 'avgRpm',
@@ -97,13 +91,12 @@ export function useModelStatCardsConfig(): StatCardConfig[] {
         safeDivide(stat?.rpm ?? 0, timeRangeMinutes),
     },
     {
-      key: 'avgTpm',
-      title: t('Average TPM'),
-      description: t('Tokens per minute'),
+      key: 'avgTps',
+      title: t('Average TPS'),
+      description: t('Output tokens per second'),
       icon: Zap,
       iconTone: 'warning',
-      getValue: (stat, timeRangeMinutes = 1) =>
-        safeDivide(stat?.tpm ?? 0, timeRangeMinutes),
+      getValue: (stat) => stat?.avgTps ?? null,
     },
   ]
 }

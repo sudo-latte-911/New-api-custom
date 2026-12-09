@@ -27,9 +27,49 @@ export function safeDivide(
   precision: number = 3
 ): number {
   const result = value / divisor
-  if (isNaN(result) || !isFinite(result)) return 0
+  if (Number.isNaN(result) || !Number.isFinite(result)) return 0
   const factor = Math.pow(10, precision)
   return Math.round(result * factor) / factor
+}
+
+export function formatTokensInMillions(
+  tokens: number,
+  locale?: Intl.LocalesArgument
+): string {
+  if (!Number.isFinite(tokens) || tokens <= 0) {
+    return '0M'
+  }
+  const millions = tokens / 1_000_000
+  const maxDigits = millions < 0.01 ? 4 : 2
+  const formatted = Intl.NumberFormat(locale, {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: maxDigits,
+  }).format(millions)
+  return `${formatted}M`
+}
+
+export function formatDashboardPercent(
+  value: number | null | undefined,
+  locale?: Intl.LocalesArgument
+): string {
+  if (value === null || value === undefined || !Number.isFinite(value)) {
+    return '--'
+  }
+  const formatted = Intl.NumberFormat(locale, {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  }).format(value)
+  return `${formatted}%`
+}
+
+export function formatDashboardTps(tps: number | null | undefined): string {
+  if (tps === null || tps === undefined || !Number.isFinite(tps) || tps <= 0) {
+    return '--'
+  }
+  if (tps >= 1_000) {
+    return `${(tps / 1_000).toFixed(1)}K t/s`
+  }
+  return `${tps.toFixed(tps < 10 ? 2 : 1)} t/s`
 }
 
 /**
